@@ -17,6 +17,10 @@ const CHROME = process.env.CHROME_PATH || [
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/snap/bin/chromium',
 ].find((p) => fs.existsSync(p));
 if (!CHROME) { console.error('Chrome not found. Set CHROME_PATH.'); process.exit(1); }
 
