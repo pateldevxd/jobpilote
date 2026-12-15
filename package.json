@@ -1,0 +1,13 @@
+{
+    "name":  "dorkpilot",
+    "version":  "1.0.0",
+    "private":  true,
+    "type":  "module",
+    "description":  "Development scripts for the DorkPilot Chrome extension (not part of the extension package).",
+    "scripts":  {
+                    "test":  "node --test \"tests/unit/*.test.js\"",
+                    "e2e":  "node tests/e2e/e2e.mjs",
+                    "zip":  "node scripts/package.mjs",
+                    "start":  "node scripts/run.mjs"
+                }
+}

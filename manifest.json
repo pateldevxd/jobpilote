@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "DorkPilot",
+  "version": "1.0.0",
+  "description": "Work through a list of search queries in Chrome, save the results, visit permitted pages and export the data.",
+  "minimum_chrome_version": "116",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Open DorkPilot" },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "scripting",
+    "alarms",
+    "offscreen",
+    "proxy",
+    "webRequest",
+    "webRequestAuthProvider"
+  ],
+  "host_permissions": [
+    "https://www.google.com/*",
+    "https://www.google.de/*",
+    "https://www.bing.com/*",
+    "https://duckduckgo.com/*",
+    "https://search.brave.com/*",
+    "https://ipinfo.io/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "commands": {
+    "next-dork": {
+      "suggested_key": { "default": "Alt+Shift+N" },
+      "description": "Save this page and open the next dork"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  }
+}
