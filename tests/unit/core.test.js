@@ -1,0 +1,315 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { parseDorkFile, MAX_QUERY_LENGTH } from '../../lib/parse.js';
+import { findOperators, unsupportedOperators } from '../../lib/operators.js';
+import { normalizeUrl, unwrapRedirect, domainOf } from '../../lib/url.js';
+import { parseRobots, robotsAllows, crawlDelay } from '../../lib/robots.js';
+import { toCsv, csvCell, toTxt, flattenResult, columnsFor } from '../../lib/export.js';
+import { redact } from '../../lib/redact.js';
+import { buildPac, validateProxyConfig } from '../../lib/pac.js';
+import { decideNext } from '../../lib/flow.js';
+
+// ---- TXT import ----
+test('import keeps syntax, counts empty lines, marks duplicates', () => {
+  const text = '﻿site:jobs.bmwgroup.com Werkstudent Robotics\r\n\r\n  "Working Student" "ROS2" Germany  \nsite:jobs.bmwgroup.com  werkstudent robotics\r\n\n';
+  const r = parseDorkFile(text);
+  assert.equal(r.items.length, 3);
+  assert.equal(r.emptyLines, 2);
+  assert.equal(r.items[0].query, 'site:jobs.bmwgroup.com Werkstudent Robotics');
+  assert.equal(r.items[1].raw, '  "Working Student" "ROS2" Germany  ');
+  assert.equal(r.items[1].query, '"Working Student" "ROS2" Germany');
+  assert.equal(r.items[2].duplicateOfLine, 1);
+  assert.equal(r.duplicates, 1);
+});
+
+test('import marks queries already in the queue and too-long lines', () => {
+  const existing = new Set(['site:a.com x']);
+  const r = parseDorkFile('site:a.com   X\n' + 'a'.repeat(MAX_QUERY_LENGTH + 1), existing);
+  assert.equal(r.items[0].duplicateOfQueue, true);
+  assert.equal(r.items[1].tooLong, true);
+});
+
+test('import handles umlauts, CR-only line endings and 10,000 lines', () => {
+  const lines = Array.from({ length: 10000 }, (_, i) => `"Werkstudent" Größe ${i}`);
+  const r = parseDorkFile(lines.join('\r'));
+  assert.equal(r.items.length, 10000);
+  assert.equal(r.items[9999].query, '"Werkstudent" Größe 9999');
+  assert.equal(r.duplicates, 0);
+});
+
+test('import rejects non-string input', () => {
+  assert.throws(() => parseDorkFile(null), TypeError);
+});
+
+// ---- operators ----
+test('operators are found outside quotes only', () => {
+  assert.deepEqual(findOperators('site:a.com -inurl:x "note: not an op" intitle:"y"'), ['site', 'inurl', 'intitle']);
+  assert.deepEqual(findOperators('"https://x.com" plain'), []);
+});
+
+test('unsupported operators depend on the engine', () => {
+  assert.deepEqual(unsupportedOperators('inurl:jobs site:a.com', 'google'), []);
+  assert.deepEqual(unsupportedOperators('inurl:jobs site:a.com', 'bing'), ['inurl']);
+  assert.deepEqual(unsupportedOperators('inurl:jobs', 'custom'), []);
+});
+
+// ---- URLs ----
+test('normalizeUrl removes tracking, fragments and trailing slash', () => {
+  assert.equal(normalizeUrl('HTTPS://Example.com/Jobs/?utm_source=x&b=2&a=1#top'), 'https://example.com/Jobs?a=1&b=2');
+  assert.equal(normalizeUrl('https://example.com/'), 'https://example.com/');
+  assert.equal(normalizeUrl('javascript:alert(1)'), null);
+  assert.equal(normalizeUrl('not a url'), null);
+});
+
+test('redirect links of Google, Bing and DuckDuckGo are unwrapped', () => {
+  assert.equal(unwrapRedirect('https://www.google.com/url?q=https://a.com/x&sa=U'), 'https://a.com/x');
+  const b64 = Buffer.from('https://b.com/jobs?id=1').toString('base64url');
+  assert.equal(unwrapRedirect(`https://www.bing.com/ck/a?!&&p=abc&u=a1${b64}&ntb=1`), 'https://b.com/jobs?id=1');
+  assert.equal(unwrapRedirect('https://duckduckgo.com/l/?uddg=https%3A%2F%2Fc.com%2F'), 'https://c.com/');
+  assert.equal(unwrapRedirect('https://www.bing.com/ck/a?u=a1bad!!'), 'https://www.bing.com/ck/a?u=a1bad!!');
+  assert.equal(domainOf('https://www.Jobs.Example.com/a'), 'jobs.example.com');
+});
+
+// ---- robots.txt ----
+test('robots.txt: specific agent, longest match, allow wins ties, wildcards', () => {
+  const r = parseRobots([
+    'User-agent: *', 'Disallow: /private/', 'Allow: /private/public', 'Crawl-delay: 5',
+    '', 'User-agent: BadBot', 'Disallow: /',
+    '', 'User-agent: *', 'Disallow: /*.pdf$',
+  ].join('\n'));
+  assert.equal(robotsAllows(r, 'https://a.com/jobs'), true);
+  assert.equal(robotsAllows(r, 'https://a.com/private/x'), false);
+  assert.equal(robotsAllows(r, 'https://a.com/private/public/x'), true);
+  assert.equal(robotsAllows(r, 'https://a.com/file.pdf'), false);
+  assert.equal(robotsAllows(r, 'https://a.com/file.pdf?x=1'), true);
+  assert.equal(robotsAllows(r, 'https://a.com/x', 'badbot'), false);
+  assert.equal(crawlDelay(r), 5);
+});
+
+test('robots.txt: empty Disallow allows everything, comments ignored', () => {
+  const r = parseRobots('User-agent: * # all\nDisallow:\n');
+  assert.equal(robotsAllows(r, 'https://a.com/anything'), true);
+  assert.equal(robotsAllows({ groups: [] }, 'https://a.com/x'), true);
+});
+
+// ---- export ----
+test('CSV escapes quotes, commas and newlines', () => {
+  assert.equal(csvCell('a,"b"\nc'), '"a,""b""\nc"');
+  const csv = toCsv([{ a: 'x', b: 1 }], [['a', 'A'], ['b', 'B']]);
+  assert.equal(csv, 'A,B\r\nx,1\r\n');
+});
+
+test('Excel CSV: BOM, semicolons, formula guard, umlauts', () => {
+  const csv = toCsv([{ a: '=HYPERLINK("x")', b: 'Größe; Köln' }], [['a', 'A'], ['b', 'B']], { excel: true });
+  assert.ok(csv.startsWith('﻿A;B\r\n'));
+  assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));
+  assert.ok(csv.includes('"Größe; Köln"'));
+});
+
+test('flattened results include extracted fields as columns', () => {
+  const row = flattenResult({ url: 'https://a.com', title: 't', domain: 'a.com', dorkIds: [1, 2], page: 0, capturedAt: 0, extracted: { job_title: 'Werkstudent' } });
+  assert.equal(row.x_job_title, 'Werkstudent');
+  assert.equal(row.page, 1);
+  const cols = columnsFor([row]).map(([k]) => k);
+  assert.ok(cols.includes('x_job_title'));
+  assert.equal(toTxt(['a', 'b\nc']), 'a\r\nb c\r\n');
+});
+
+// ---- secrets ----
+test('redact removes passwords, URL credentials and tokens', () => {
+  const s = redact('user bob pass s3cret http://bob:s3cret@p.webshare.io:80 token=abc123', ['s3cret']);
+  assert.ok(!s.includes('s3cret'));
+  assert.ok(!s.includes('abc123'));
+  assert.ok(s.includes('***:***@p.webshare.io'));
+});
+
+// ---- PAC ----
+function runPac(pac, host) {
+  const ctx = {
+    dnsDomainIs: (h, d) => h.endsWith(d),
+    shExpMatch: (s, p) => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(s),
+  };
+  vm.createContext(ctx);
+  vm.runInContext(pac, ctx);
+  return vm.runInContext(`FindProxyForURL("https://${host}/", "${host}")`, ctx);
+}
+
+test('PAC proxies only allow-listed domains and never search engines', () => {
+  const pac = buildPac({ host: 'p.webshare.io', port: 80, domains: ['example.com', 'google.com', 'www.google.de'] });
+  assert.equal(runPac(pac, 'example.com'), 'PROXY p.webshare.io:80');
+  assert.equal(runPac(pac, 'jobs.example.com'), 'PROXY p.webshare.io:80');
+  assert.equal(runPac(pac, 'notexample.com'), 'DIRECT');
+  assert.equal(runPac(pac, 'www.google.de'), 'DIRECT');
+  assert.equal(runPac(pac, 'www.google.co.uk'), 'DIRECT');
+  assert.equal(runPac(pac, 'www.bing.com'), 'DIRECT');
+  assert.equal(runPac(pac, 'ipinfo.io'), 'PROXY p.webshare.io:80');
+  assert.ok(!pac.includes('password'));
+});
+
+test('PAC refuses invalid input (no script injection)', () => {
+  assert.throws(() => buildPac({ host: 'p.webshare.io', port: 80, domains: ['a.com"); alert(1); ("'] }));
+  assert.throws(() => buildPac({ host: 'bad host', port: 80, domains: [] }));
+  assert.throws(() => buildPac({ host: 'p.webshare.io', port: 70000, domains: [] }));
+  assert.deepEqual(validateProxyConfig({ host: 'p.webshare.io', port: '80', domains: ['example.com'] }), []);
+});
+
+// ---- Next decision ----
+test('Next: page 2 only when page 1 was saved and had results', () => {
+  const base = { pagesCaptured: 1, currentCaptured: true, page: 0, lastCount: 10, maxPages: 3, pagingSupported: true, captcha: false };
+  assert.deepEqual(decideNext(base), { action: 'page', page: 1 });
+  assert.equal(decideNext({ ...base, lastCount: 0 }).status, 'done');
+  assert.equal(decideNext({ ...base, maxPages: 1 }).status, 'done');
+  assert.equal(decideNext({ ...base, pagingSupported: false }).status, 'done');
+  assert.equal(decideNext({ ...base, pagesCaptured: 0, currentCaptured: false }).status, 'failed');
+  assert.match(decideNext({ ...base, pagesCaptured: 0, currentCaptured: false, captcha: true }).reason, /CAPTCHA/);
+  const partial = decideNext({ ...base, pagesCaptured: 1, currentCaptured: false, page: 1 });
+  assert.equal(partial.status, 'done');
+  assert.equal(partial.reason, 'Last page not captured');
+});
+
+test('proxy list parsing and active proxy selection', async () => {
+  const { parseProxyList, activeProxy } = await import('../../lib/pac.js');
+  const { list, errors } = parseProxyList('1.2.3.4:6001:u1:p:w\n\n# note\n5.6.7.8:6002\nbad line\n9.9.9.9:99999', { username: 'du', password: 'dp' });
+  assert.equal(list.length, 2);
+  assert.deepEqual(list[0], { host: '1.2.3.4', port: 6001, username: 'u1', password: 'p:w' });
+  assert.deepEqual(list[1], { host: '5.6.7.8', port: 6002, username: 'du', password: 'dp' });
+  assert.equal(errors.length, 2);
+  assert.equal(activeProxy({ list }, 3).host, '5.6.7.8');
+  assert.equal(activeProxy({ host: 'p.webshare.io', port: '80', username: 'x', list: [] }, 5).host, 'p.webshare.io');
+});
+
+test('company name from career-system and company career addresses', async () => {
+  const { companyFromUrl, resolveCompany } = await import('../../lib/company.js');
+  const c = (u) => companyFromUrl(u).company;
+  assert.equal(c('https://join.com/companies/betterdoc/17032539-working-student-data-and-ai-m-f-d'), 'Betterdoc');
+  assert.equal(c('https://join.com/companies/anton-roboticscom/17014330-x'), 'Anton Robotics');
+  assert.equal(c('https://acme-gmbh.jobs.personio.de/job/123'), 'Acme Gmbh');
+  assert.equal(c('https://boards.greenhouse.io/celonis/jobs/456'), 'Celonis');
+  assert.equal(c('https://job-boards.greenhouse.io/n8n/jobs/1'), 'N8n');
+  assert.equal(c('https://jobs.lever.co/helsing/abc'), 'Helsing');
+  assert.equal(c('https://jobs.ashbyhq.com/aleph-alpha/xyz'), 'Aleph Alpha');
+  assert.equal(c('https://jobs.smartrecruiters.com/BoschGroup/7439'), 'BoschGroup');
+  assert.equal(c('https://siemens.wd3.myworkdayjobs.com/en-US/x'), 'Siemens');
+  assert.equal(c('https://jobs.siemens.com/de_DE/externaljobs/JobDetail/515260'), 'Siemens');
+  assert.equal(c('https://careers.siemens-healthineers.com/global/en/job/P-1'), 'Siemens Healthineers');
+  assert.equal(c('https://www.bmwgroup.jobs/de/de/jobfinder/job-description.198692.html'), 'Bmwgroup');
+  assert.equal(c('https://www.leonhard-weiss.jobs/studenten/offer/x'), 'Leonhard Weiss');
+  assert.equal(c('https://careers.vattenfall.com/job/x'), 'Vattenfall');
+  assert.equal(c('https://jobs.kpmg.de/job/x'), 'Kpmg');
+  assert.equal(c('https://www.careers.philips.com/de/de/job/595435/x'), 'Philips');
+  assert.equal(c('https://jobs.atos.net/job/x'), 'Atos');
+  assert.equal(c('https://de.indeed.com/q-werkstudent-ki-jobs.html'), '');
+  assert.equal(c('https://www.stepstone.de/jobs/werkstudent-analytics'), '');
+  assert.equal(c('https://www.xing.com/jobs/x'), '');
+  assert.equal(c('https://example.com/about'), '');
+  assert.equal(c('https://www.okta.com/company/careers/'), 'Okta');
+  assert.equal(c('https://www.reply.com/en/about/careers'), 'Reply');
+  assert.equal(c('https://www.bwi.de/karriere/stellenangebote'), 'Bwi');
+  // Job ad data wins; portal names are never used as the company.
+  assert.equal(resolveCompany({ url: 'https://join.com/companies/acme/1', extracted: { job_source: 'json-ld', job_company: 'ACME Robotics GmbH' } }).company, 'ACME Robotics GmbH');
+  assert.equal(resolveCompany({ url: 'https://join.com/companies/acme/1', extracted: { job_source: 'page-heuristic', job_company: 'JOIN' } }).company, 'Acme');
+  assert.equal(resolveCompany({ url: 'https://www.stepstone.de/jobs/x', extracted: { job_source: 'page-heuristic', job_company: 'StepStone' } }).company, '');
+});
+
+test('career page from result addresses', async () => {
+  const { careerTarget } = await import('../../lib/careers.js');
+  const t = (u) => careerTarget(u);
+  assert.deepEqual(t('https://join.com/companies/betterdoc/17032539-working-student'), { kind: 'career', url: 'https://join.com/companies/betterdoc', via: 'career system address' });
+  assert.equal(t('https://acme.jobs.personio.de/job/123?language=de').url, 'https://acme.jobs.personio.de/');
+  assert.equal(t('https://boards.greenhouse.io/celonis/jobs/456').url, 'https://boards.greenhouse.io/celonis');
+  assert.equal(t('https://jobs.lever.co/helsing/abc-def').url, 'https://jobs.lever.co/helsing');
+  assert.equal(t('https://siemens.wd3.myworkdayjobs.com/en-US/External/job/Munich/x_123').url, 'https://siemens.wd3.myworkdayjobs.com/en-US/External');
+  assert.equal(t('https://jobs.siemens.com/de_DE/externaljobs/JobDetail/515260').url, 'https://jobs.siemens.com/');
+  assert.equal(t('https://www.bmwgroup.jobs/de/de/jobfinder/job-description.198692.html').url, 'https://www.bmwgroup.jobs/');
+  assert.equal(t('https://www.bwi.de/karriere/stellenangebote/123').url, 'https://www.bwi.de/karriere/');
+  assert.equal(t('https://www.okta.com/company/careers/').url, 'https://www.okta.com/company/careers/');
+  assert.deepEqual(t('https://www.example-robotics.de/produkte/arm'), { kind: 'site', origin: 'https://www.example-robotics.de' });
+  assert.equal(t('https://de.indeed.com/viewjob?jk=1').kind, 'none');
+  assert.equal(t('https://www.stepstone.de/stellenangebote--x.html').kind, 'none');
+});
+
+test('career link picked from a homepage', async () => {
+  const { pickCareerLink, looksLikeCareerPage, siteOf } = await import('../../lib/careers.js');
+  const base = 'https://www.acme-robotics.de/';
+  assert.equal(pickCareerLink([{ href: '/produkte', text: 'Produkte' }, { href: '/unternehmen/karriere', text: 'Karriere' }, { href: 'https://www.linkedin.com/company/acme', text: 'Jobs on LinkedIn' }], base), 'https://www.acme-robotics.de/unternehmen/karriere');
+  assert.equal(pickCareerLink([{ href: 'https://acme.jobs.personio.de/', text: 'Offene Stellen' }, { href: '/news', text: 'News' }], base), 'https://acme.jobs.personio.de/');
+  assert.equal(pickCareerLink([{ href: 'https://karriere.acme-robotics.de/', text: 'Jobs & Karriere' }], base), 'https://karriere.acme-robotics.de/');
+  assert.equal(pickCareerLink([{ href: 'https://www.stepstone.de/cmp/acme', text: 'Karriere' }, { href: 'mailto:jobs@acme.de', text: 'Jobs' }, { href: '#jobs', text: 'Jobs' }], base), '');
+  assert.equal(pickCareerLink([{ href: 'https://www.other-company.com/careers', text: 'Partner' }], base), '');
+  assert.equal(pickCareerLink([{ href: '/about', text: 'Über uns' }], base), '');
+  assert.ok(looksLikeCareerPage('https://www.acme.de/karriere/', 'Karriere | ACME'));
+  assert.ok(!looksLikeCareerPage('https://www.acme.de/', 'ACME – Home'));
+  assert.equal(siteOf('karriere.siemens.de'), 'siemens.de');
+  assert.equal(siteOf('www.bbc.co.uk'), 'bbc.co.uk');
+});
+
+test('company list: status from results, progress kept, per-company search results', async () => {
+  const { buildCompanyList } = await import('../../lib/careers.js');
+  const results = [
+    { url: 'https://join.com/companies/betterdoc/1-working-student', domain: 'join.com', dorkIds: [1] },
+    { url: 'https://www.acme-robotics.de/news/werkstudent', domain: 'www.acme-robotics.de', dorkIds: [1], extracted: { job_source: 'json-ld', job_company: 'ACME Robotics GmbH' } },
+    { url: 'https://de.indeed.com/viewjob?jk=9', domain: 'de.indeed.com', dorkIds: [1], extracted: { job_source: 'json-ld', job_company: 'Krones AG' } },
+    { url: 'https://de.indeed.com/viewjob?jk=10', domain: 'de.indeed.com', dorkIds: [1] },
+  ];
+  let list = buildCompanyList(results, new Map(), []);
+  const by = (k) => list.find((c) => c.key === k);
+  assert.equal(list.length, 3);
+  assert.equal(by('betterdoc').status, 'found');
+  assert.equal(by('betterdoc').careerUrl, 'https://join.com/companies/betterdoc');
+  assert.equal(by('acme robotics').status, 'to_check');
+  assert.deepEqual(by('acme robotics').pathsLeft, ['/', '/karriere', '/careers', '/jobs']);
+  assert.equal(by('krones').status, 'needs_search');
+  // Progress made earlier is kept.
+  by('acme robotics').status = 'found'; by('acme robotics').careerUrl = 'https://www.acme-robotics.de/karriere/'; by('acme robotics').via = 'link on homepage';
+  by('krones').status = 'search_queued'; by('krones').searchQueued = true;
+  // A per-company search (dork 7) returned the Krones career site.
+  results.push({ url: 'https://www.krones.com/de/karriere/stellenangebote.php', domain: 'www.krones.com', dorkIds: [7], rank: 1 });
+  results.push({ url: 'https://www.stepstone.de/cmp/krones', domain: 'www.stepstone.de', dorkIds: [7], rank: 0 });
+  list = buildCompanyList(results, new Map([[7, 'krones']]), list);
+  assert.equal(by('acme robotics').careerUrl, 'https://www.acme-robotics.de/karriere/');
+  assert.equal(by('krones').status, 'found');
+  assert.equal(by('krones').via, 'search result');
+  assert.equal(by('krones').careerUrl, 'https://www.krones.com/de/karriere/');
+  assert.equal(list.length, 3, 'per-company search results do not add new companies');
+});
+
+test('PAC for all page visits: exact visited sites only, search engines and other sites direct', () => {
+  const pac = buildPac({ host: '10.0.0.1', port: 6001, domains: [] }, ['www.acme-robotics.de', 'join.com', 'www.bing.com', 'www.google.de', 'bad host"); x("', 'karriere.example.de:8080']);
+  assert.equal(runPac(pac, 'www.acme-robotics.de'), 'PROXY 10.0.0.1:6001');
+  assert.equal(runPac(pac, 'join.com'), 'PROXY 10.0.0.1:6001');
+  assert.equal(runPac(pac, 'karriere.example.de'), 'PROXY 10.0.0.1:6001');
+  assert.equal(runPac(pac, 'shop.acme-robotics.de'), 'DIRECT');
+  assert.equal(runPac(pac, 'www.youtube.com'), 'DIRECT');
+  assert.equal(runPac(pac, 'www.bing.com'), 'DIRECT');
+  assert.equal(runPac(pac, 'www.google.de'), 'DIRECT');
+  assert.ok(!pac.includes('x("'));
+});
+
+test('<base> tags removed before parsing, their address kept for links', async () => {
+  const { stripBase } = await import('../../lib/extract.js');
+  const r = stripBase('<html><head><BASE HREF="https://cdn.example.com/jobs/"><title>x</title></head><body><a href="apply">A</a></body></html>', 'https://example.com/jobs/1');
+  assert.ok(!/<base/i.test(r.html));
+  assert.equal(r.baseUrl, 'https://cdn.example.com/jobs/');
+  assert.equal(stripBase("<base href='javascript:alert(1)'>", 'https://example.com/').baseUrl, 'https://example.com/');
+  assert.equal(stripBase('<p>no base</p>', 'https://example.com/a').baseUrl, 'https://example.com/a');
+});
+
+test('source type for direct apply, portal exclusions on import', async () => {
+  const { sourceType, isDirectApply, excludePortals } = await import('../../lib/careers.js');
+  const s = (url, extracted) => sourceType({ url, extracted });
+  assert.equal(s('https://jobs.siemens.com/de_DE/externaljobs/JobDetail/515260'), 'company_site');
+  assert.equal(s('https://www.acme.de/karriere/werkstudent-devops'), 'company_site');
+  assert.equal(s('https://www.acme.de/news/werkstudent', { job_source: 'json-ld', job_company: 'ACME' }), 'company_site');
+  assert.equal(s('https://join.com/companies/betterdoc/1-x'), 'career_system');
+  assert.equal(s('https://acme.jobs.personio.de/job/1'), 'career_system');
+  assert.equal(s('https://siemens.wd3.myworkdayjobs.com/en-US/External/job/1'), 'career_system');
+  for (const u of ['https://de.indeed.com/viewjob?jk=1', 'https://www.stepstone.de/x', 'https://www.xing.com/jobs/x', 'https://de.linkedin.com/jobs/view/1', 'https://www.yourfirm.de/x', 'https://www.heyjobs.co/de-de/jobs/1', 'https://www.jobteaser.com/de/job-offers/1'])
+    assert.equal(s(u), 'job_portal', u);
+  assert.equal(s('https://www.uni-muenchen.de/studium/info'), 'other');
+  assert.ok(isDirectApply({ url: 'https://join.com/companies/x/1' }));
+  assert.ok(!isDirectApply({ url: 'https://de.indeed.com/viewjob?jk=1' }));
+  assert.equal(excludePortals('"Werkstudent" Kubernetes'), '"Werkstudent" Kubernetes -site:indeed.com -site:stepstone.de -site:xing.com -site:linkedin.com -site:glassdoor.de -site:jooble.org -site:monster.de -site:kimeta.de');
+  assert.equal(excludePortals('site:jobs.bosch.de Werkstudent'), 'site:jobs.bosch.de Werkstudent');
+  assert.equal(excludePortals('"site: tips" Werkstudent').includes('-site:indeed.com'), true);
+});

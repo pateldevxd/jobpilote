@@ -1,0 +1,427 @@
+// End-to-end test: loads DorkPilot into a real Chrome (temporary profile)
+// and runs it against a local test website and a local test proxy.
+// Nothing here touches real search engines or the internet.
+//
+//   node tests/e2e/e2e.mjs            (headless)
+//   set E2E_HEADED=1 to watch it
+
+import { spawn } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const CHROME = process.env.CHROME_PATH || [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/usr/bin/google-chrome',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find((p) => fs.existsSync(p));
+
+const results = [];
+function check(name, fn) {
+  try { fn(); results.push([true, name]); console.log('  ✔', name); } catch (e) { results.push([false, name, e.message]); console.log('  ✖', name, '\n     ', e.message); }
+}
+
+// ---------- local test website ----------
+const hits = {};
+let limitedCalls = 0;
+function jobPage(slug) {
+  const ld = { '@context': 'https://schema.org', '@type': 'JobPosting', title: `Werkstudent ${slug}`, datePosted: '2026-12-01',
+    employmentType: 'PART_TIME', hiringOrganization: { '@type': 'Organization', name: 'Test GmbH' },
+    jobLocation: { '@type': 'Place', address: { addressLocality: 'München', addressCountry: 'DE' } },
+    description: '<p>Python &amp; ROS2</p>' };
+  return `<!doctype html><html lang="de"><head><title>Job ${slug}</title><meta name="description" content="Job ${slug} description">
+<script type="application/ld+json">${JSON.stringify(ld)}</script><script>document.title='SCRIPT RAN'</script></head>
+<body><h1>Job ${slug}</h1><span class="salary">Pay 18 EUR per hour</span><a href="/other">Other</a><p>We use ROS2 daily.</p></body></html>`;
+}
+const site = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  hits[u.pathname] = (hits[u.pathname] || 0) + 1;
+  const base = `http://127.0.0.1:${site.address().port}`;
+  if (u.pathname === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('User-agent: *\nDisallow: /private/\n'); }
+  if (u.pathname === '/search') {
+    const q = u.searchParams.get('q') || '';
+    const page = Number(u.searchParams.get('page') || 1);
+    const slug = q.replace(/[^a-z]/gi, '').slice(0, 12).toLowerCase();
+    let items = [];
+    if (page === 1) {
+      items = [[`${base}/job/${slug}-1?utm_source=x`, `Result ${slug} 1`], [`${base}/job/shared`, 'Shared result'], [`${base}/private/secret`, 'Private']];
+      if (slug.startsWith('alpha')) items.push([`${base}/missing`, 'Missing'], [`${base}/limited`, 'Limited'], [`${base}/file.pdf`, 'PDF']);
+    } else if (page === 2 && slug.startsWith('alpha')) items = [[`${base}/job/${slug}-2`, `Result ${slug} 2`]];
+    const lis = items.map(([href, t]) => `<li class="r"><a href="${href}">${t}</a><p class="s">Snippet for ${t} with enough words</p></li>`).join('');
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(`<!doctype html><html><body><h1>Search: ${q.replace(/</g, '&lt;')}</h1><ul>${lis}</ul></body></html>`);
+  }
+  if (u.pathname.startsWith('/job/')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(jobPage(u.pathname.slice(5))); }
+  // Company websites for the career-page finder: 127.0.0.1 has a "Karriere"
+  // link on its homepage; localhost has none but answers on /karriere.
+  const onLocalhost = (req.headers.host || '').startsWith('localhost');
+  if (u.pathname === '/') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(onLocalhost
+      ? '<!doctype html><html><head><title>Beta Systems</title></head><body><a href="/produkte">Produkte</a><a href="/kontakt">Kontakt</a></body></html>'
+      : '<!doctype html><html><head><base href="/unternehmen/"><title>ACME Robotics</title></head><body><nav><a href="/produkte">Produkte</a><a href="https://www.linkedin.com/company/acme">Jobs on LinkedIn</a><a href="karriere">Karriere</a></nav></body></html>');
+  }
+  if (u.pathname === '/karriere' && onLocalhost) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<!doctype html><html><head><title>Karriere | Beta Systems</title></head><body>Offene Stellen</body></html>'); }
+  if (u.pathname === '/limited') { limitedCalls++; res.writeHead(429, { 'retry-after': '1' }); return res.end('slow down'); }
+  if (u.pathname === '/file.pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4'); }
+  res.writeHead(404); res.end('not found');
+});
+
+// ---------- local test proxy (needs username/password) ----------
+const proxyLog = [];
+const proxy = http.createServer((req, res) => {
+  const auth = req.headers['proxy-authorization'] || '';
+  const ok = auth === 'Basic ' + Buffer.from('dpuser:dppass').toString('base64');
+  proxyLog.push({ url: req.url, authed: ok });
+  if (!ok) { res.writeHead(407, { 'proxy-authenticate': 'Basic realm="test"' }); return res.end('auth required'); }
+  res.writeHead(200, { 'content-type': 'text/html', 'access-control-allow-origin': '*' });
+  res.end('<html><body>via-test-proxy ' + req.url + '</body></html>');
+});
+// Second test proxy with other credentials, for proxy-list switching.
+const proxy2Log = [];
+const proxy2 = http.createServer((req, res) => {
+  const ok = (req.headers['proxy-authorization'] || '') === 'Basic ' + Buffer.from('dpuser2:dppass2').toString('base64');
+  proxy2Log.push({ url: req.url, authed: ok });
+  if (!ok) { res.writeHead(407, { 'proxy-authenticate': 'Basic realm="test2"' }); return res.end('auth required'); }
+  res.writeHead(200, { 'content-type': 'text/html' });
+  res.end('<html><body>via-test-proxy-2 ' + req.url + '</body></html>');
+});
+
+// ---------- Chrome over the DevTools pipe ----------
+class Cdp {
+  constructor(proc) {
+    this.w = proc.stdio[3]; this.id = 0; this.pending = new Map();
+    const dec = new StringDecoder('utf8'); let buf = '';
+    proc.stdio[4].on('data', (d) => {
+      buf += dec.write(d);
+      let i;
+      while ((i = buf.indexOf('\0')) >= 0) {
+        const msg = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
+        if (msg.id && this.pending.has(msg.id)) {
+          const { res, rej } = this.pending.get(msg.id); this.pending.delete(msg.id);
+          if (msg.error) rej(new Error(msg.error.message)); else res(msg.result);
+        }
+      }
+    });
+  }
+  send(method, params = {}, sessionId) {
+    const id = ++this.id;
+    this.w.write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0');
+    return new Promise((res, rej) => this.pending.set(id, { res, rej }));
+  }
+}
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkpilot-e2e-profile-'));
+const extDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkpilot-e2e-ext-'));
+
+function prepareExtension() {
+  for (const f of ['manifest.json', 'background.js', 'offscreen.html', 'offscreen.js', 'dashboard.html', 'dashboard.css', 'dashboard.js']) fs.copyFileSync(path.join(ROOT, f), path.join(extDir, f));
+  fs.cpSync(path.join(ROOT, 'lib'), path.join(extDir, 'lib'), { recursive: true });
+  const m = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8'));
+  m.host_permissions.push('http://127.0.0.1/*', 'http://localhost/*', 'http://dp-test.example/*', 'https://dp-test.example/*', 'http://*.dp-test.example/*', 'https://*.dp-test.example/*', 'http://*.allvisit.test/*'); // test-only grants
+  fs.writeFileSync(path.join(extDir, 'manifest.json'), JSON.stringify(m, null, 2));
+}
+
+let chrome; let cdp; let extId; let dash;
+async function launch() {
+  const args = ['--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`,
+    '--no-first-run', '--no-default-browser-check', '--disable-sync', 'about:blank'];
+  if (!process.env.E2E_HEADED) args.unshift('--headless=new');
+  chrome = spawn(CHROME, args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  cdp = new Cdp(chrome);
+  extId = (await cdp.send('Extensions.loadUnpacked', { path: extDir })).id;
+  const { targetId } = await cdp.send('Target.createTarget', { url: `chrome-extension://${extId}/dashboard.html` });
+  dash = (await cdp.send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  await waitFor(async () => (await evalIn('typeof window.__dp')) === 'object', 15000, 'dashboard ready');
+}
+async function closeChrome() {
+  try { await cdp.send('Browser.close'); } catch { /* already closing */ }
+  await new Promise((r) => { if (chrome.exitCode !== null) r(); else chrome.once('exit', r); });
+}
+
+async function evalIn(expression, session = dash) {
+  const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }, session);
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
+  return r.result.value;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, ms, what) {
+  const end = Date.now() + ms;
+  for (;;) {
+    try { if (await fn()) return; } catch { /* retry */ }
+    if (Date.now() > end) throw new Error('Timed out waiting for ' + what);
+    await sleep(200);
+  }
+}
+const db = (store, op = 'getAll', arg) => evalIn(`import('./lib/db.js').then(m => m.${op}(${JSON.stringify(store)}${arg !== undefined ? ', ' + JSON.stringify(arg) : ''}))`);
+const cmd = (c, extra = {}) => evalIn(`chrome.runtime.sendMessage(${JSON.stringify({ cmd: c, ...extra })})`);
+const session = () => evalIn('chrome.storage.local.get("session").then(o => o.session || {})');
+const captures = async () => (await db('attempts')).filter((a) => a.status === 'ok' || a.status === 'empty').length;
+
+async function nextAndWait() {
+  const before = await captures();
+  await cmd('next');
+  await waitFor(async () => (await captures()) > before || (await session()).finished, 15000, 'page capture');
+}
+
+async function main() {
+  if (!CHROME) throw new Error('Chrome not found; set CHROME_PATH.');
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
+  await new Promise((r) => proxy2.listen(0, '127.0.0.1', r));
+  const P1 = site.address().port; const P2 = proxy.address().port;
+  prepareExtension();
+  await launch();
+  console.log('Chrome started, extension', extId);
+
+  await evalIn(`import('./lib/settings.js').then(m => m.saveSettings(${JSON.stringify({
+    engine: 'custom', maxPagesPerDork: 2, minIntervalSec: 0, dailySearchLimit: 100,
+    customEngine: { urlTemplate: `http://127.0.0.1:${P1}/search?q={query}&page={page}`, resultSelector: 'li.r', linkSelector: 'a', titleSelector: 'a', snippetSelector: '.s', paging: true },
+    enrich: { concurrency: 2, perDomainDelaySec: 0, timeoutSec: 10, maxRetries: 2, maxBytes: 1048576, dailyFetchLimit: 1000 },
+    extract: { fields: { title: true, description: true, links: true, language: true }, jobPreset: true, keywords: ['ROS2', 'Java'],
+      customRules: [{ name: 'salary', urlPattern: '*', selector: '.salary', attribute: '', all: false, regex: '(\\d+) EUR' }] },
+  })})).then(() => chrome.runtime.sendMessage({cmd: 'settingsChanged'}))`);
+
+  console.log('Import');
+  const dorkText = 'alpha jobs\r\n\r\nsite:127.0.0.1 "beta" -gamma\nalpha   JOBS\ninurl:x delta\n';
+  const imp = await evalIn(`window.__dp.previewImport(${JSON.stringify(dorkText)}, 'test.txt').then(p => window.__dp.commitImport(p))`);
+  const dorks = await db('dorks');
+  check('TXT import: 4 queries, empty line counted, nothing dropped', () => { assert.equal(imp.added, 4); assert.equal(dorks.length, 4); });
+  check('Duplicate kept with status "duplicate"', () => assert.deepEqual(dorks.map((d) => d.status), ['pending', 'pending', 'duplicate', 'pending']));
+  check('Original syntax preserved', () => assert.equal(dorks[1].raw, 'site:127.0.0.1 "beta" -gamma'));
+
+  console.log('Search queue');
+  await cmd('start');
+  await waitFor(async () => (await captures()) >= 1, 15000, 'first capture');
+  await nextAndWait(); // alpha page 2
+  let d1 = await db('dorks', 'get', 1);
+  check('Dork 1: two pages saved', () => assert.equal(d1.pagesDone, 2));
+  await nextAndWait(); // finishes dork 1, opens dork 2 page 1
+  d1 = await db('dorks', 'get', 1);
+  check('Dork 1 marked done', () => assert.equal(d1.status, 'done'));
+
+  console.log('Restart Chrome mid-queue');
+  await closeChrome();
+  await launch();
+  const afterRestart = await db('dorks');
+  check('After restart: queue and statuses kept', () => { assert.equal(afterRestart.length, 4); assert.equal(afterRestart[0].status, 'done'); });
+  const resultsBefore = await db('results', 'count');
+  check('After restart: results kept', () => assert.ok(resultsBefore >= 6));
+  await cmd('start');
+  await waitFor(async () => { const s = await session(); return s.dorkId === 2 && s.currentCaptured; }, 15000, 'resume on dork 2');
+  check('Resumes with dork 2 (not from the start)', () => assert.ok(true));
+  for (let i = 0; i < 6 && !(await session()).finished; i++) await nextAndWait();
+  const finalDorks = await db('dorks');
+  check('Queue finished; every dork has a final status', () => assert.deepEqual(finalDorks.map((d) => d.status), ['done', 'done', 'duplicate', 'done']));
+  const results = await db('results');
+  const shared = results.find((r) => r.url.endsWith('/job/shared'));
+  check('Duplicate results merged across dorks', () => { assert.deepEqual(shared.dorkIds, [1, 2, 4]); assert.equal(shared.seenCount, 3); });
+  check('Tracking parameters removed from saved URLs', () => assert.ok(results.some((r) => r.urlNorm.endsWith('/job/alphajobs-1'))));
+
+  console.log('Page visits');
+  await cmd('enrichStart');
+  await waitFor(async () => {
+    await cmd('enrichTick');
+    const r = await db('results');
+    return r.every((x) => !['none', 'retry'].includes(x.enrich));
+  }, 40000, 'page visits to finish');
+  const visited = await db('results');
+  const by = (p) => visited.find((r) => new URL(r.url).pathname === p);
+  const job = by('/job/alphajobs-1');
+  check('Job page extracted (JSON-LD preset)', () => { assert.equal(job.enrich, 'done'); assert.equal(job.extracted.job_title, 'Werkstudent alphajobs-1'); assert.equal(job.extracted.job_company, 'Test GmbH'); assert.equal(job.extracted.job_location, 'München, DE'); assert.equal(job.extracted.job_description, 'Python & ROS2'); });
+  check('Custom CSS+regex rule extracted', () => assert.equal(job.extracted.custom_salary, '18'));
+  check('Keywords matched, links collected, language read', () => { assert.deepEqual(job.extracted.matchedKeywords, ['ROS2']); assert.ok(job.extracted.links.length >= 1); assert.equal(job.extracted.language, 'de'); });
+  check('Page scripts never ran', () => assert.equal(job.extracted.title, 'Job alphajobs-1'));
+  check('robots.txt respected: /private never requested', () => { assert.equal(by('/private/secret').enrich, 'blocked_robots'); assert.equal(hits['/private/secret'] || 0, 0); });
+  check('404 recorded as failed', () => assert.equal(by('/missing').enrich, 'failed'));
+  check('429 retried with backoff, then failed (no endless retry)', () => { assert.equal(by('/limited').enrich, 'failed'); assert.equal(limitedCalls, 3); });
+  check('Non-HTML page skipped', () => assert.equal(by('/file.pdf').enrich, 'not_html'));
+  let stoppedByItself = true;
+  try { await waitFor(async () => (await session()).enrichRunning === false, 15000, 'page visits to stop'); } catch { stoppedByItself = false; }
+  check('Page visits stopped by themselves when done', () => assert.ok(stoppedByItself));
+
+  console.log('Exports');
+  const ex = await evalIn('window.__dp.exportData("all", "excel")');
+  check('Excel CSV: BOM, semicolons, extracted columns', () => { assert.ok(ex.content.startsWith('\uFEFFURL;Visible address (when no URL);Title;')); assert.ok(ex.content.includes('job_title')); assert.ok(ex.content.includes('München')); });
+  const comp = await evalIn('window.__dp.exportData("companies", "csv")');
+  check('Companies export lists the company from the job ad', () => { assert.ok(comp.content.startsWith('Company,Ads found,')); assert.ok(comp.content.includes('Test GmbH')); });
+  check('Excel export has a Company column filled from the job ad', () => { assert.ok(ex.content.includes(';Company;')); assert.ok(ex.content.includes('Test GmbH')); });
+  const uniq = await evalIn('window.__dp.exportData("unique", "txt")');
+  check('Unique URL export', () => assert.equal(uniq.content.trim().split('\r\n').length, results.length));
+  const grouped = await evalIn('window.__dp.exportData("byDork", "json")');
+  check('Grouped-by-dork export', () => { const g = JSON.parse(grouped.content); assert.equal(g.length, 3); assert.equal(g[0].dork, 'alpha jobs'); });
+  const rep = await evalIn('window.__dp.exportData("report", "json")');
+  check('Execution report (no proxy credentials)', () => { const r = JSON.parse(rep.content); assert.equal(r.summary.done, 3); assert.ok(!rep.content.includes('dppass')); });
+  await evalIn('import("./lib/db.js").then(m => m.get("dorks", 4)).then(d => { d.status = "failed"; d.error = "test"; return import("./lib/db.js").then(m => m.put("dorks", d)); })');
+  const failed = await evalIn('window.__dp.exportData("failedDorks", "txt")');
+  check('Failed dorks export is re-importable TXT', () => assert.equal(failed.content, 'inurl:x delta\r\n'));
+  const retry = await cmd('retryFailed');
+  check('Retry failed moves them back to pending', () => assert.equal(retry.count, 1));
+
+  console.log('Proxy');
+  await evalIn(`import('./lib/settings.js').then(m => m.saveSettings({ proxy: { enabled: true, host: '127.0.0.1', port: ${P2}, username: 'dpuser', password: 'dppass', domains: ['dp-test.example'] } })).then(() => chrome.runtime.sendMessage({cmd: 'settingsChanged'}))`);
+  const con = await cmd('proxyConnect');
+  check('Proxy connects', () => assert.equal(con.connected, true));
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'http://dp-test.example/hello' });
+  const tab = (await cdp.send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  await waitFor(async () => (await evalIn('document.body ? document.body.innerText : ""', tab)).includes('via-test-proxy'), 15000, 'page through proxy');
+  check('Allow-listed site loads through the proxy with username/password', () => assert.ok(proxyLog.some((p) => p.authed && p.url.includes('dp-test.example/hello'))));
+  check('Search site never sent through the proxy', () => assert.ok(!proxyLog.some((p) => p.url.includes('/search'))));
+  await cmd('proxyDisconnect');
+  const ps = await evalIn('chrome.proxy.settings.get({})');
+  check('Disconnect restores Chrome proxy settings', () => assert.equal(ps.levelOfControl, 'controllable_by_this_extension'));
+  console.log('Proxy list switching');
+  const P3 = proxy2.address().port;
+  await evalIn(`import('./lib/settings.js').then(m => m.saveSettings({ proxy: { enabled: true, host: '', port: '', username: 'dpuser', password: 'dppass', rotateMinutes: 1, domains: ['dp-test.example'], list: [{ host: '127.0.0.1', port: ${P2}, username: 'dpuser', password: 'dppass' }, { host: '127.0.0.1', port: ${P3}, username: 'dpuser2', password: 'dppass2' }] } })).then(() => chrome.runtime.sendMessage({cmd: 'settingsChanged'}))`);
+  await cmd('proxyConnect');
+  const alarm = await evalIn('chrome.alarms.get("proxyRotate")');
+  check('Timed switching schedules a switch every N minutes', () => assert.ok(alarm && alarm.periodInMinutes === 1));
+  const sw = await cmd('proxyNext');
+  check('Switch moves to proxy 2 of 2', () => assert.equal(sw.connected, true));
+  const st2 = await evalIn('chrome.storage.local.get("proxyState").then(o => o.proxyState)');
+  check('Status reports the proxy in use', () => { assert.equal(st2.index, 1); assert.equal(st2.count, 2); assert.equal(st2.port, P3); });
+  await evalIn('location.href = "http://dp-test.example/second"', tab).catch(() => {});
+  await waitFor(async () => (await evalIn('document.body ? document.body.innerText : ""', tab)).includes('via-test-proxy-2'), 15000, 'page through proxy 2');
+  check('After switching, traffic goes through proxy 2 with its own credentials', () => assert.ok(proxy2Log.some((p) => p.authed && p.url.includes('dp-test.example/second'))));
+  await cmd('proxyDisconnect');
+  const alarmAfter = await evalIn('chrome.alarms.get("proxyRotate").then(a => a || null)');
+  check('No switch timer after disconnect', () => assert.equal(alarmAfter, null));
+
+  console.log('Proxy page display');
+  await evalIn(`document.querySelector('#nav a[data-page=proxy]').click()`);
+  await waitFor(async () => (await evalIn('document.getElementById("pxCards").children.length')) >= 8, 5000, 'proxy status cards');
+  const listText = await evalIn('document.getElementById("pxList").value');
+  await evalIn(`(() => { pxEnabled.checked = true; pxList.value = ''; pxHost.value = '127.0.0.1'; pxPort.value = '${P2}'; pxUser.value = 'formuser'; pxPass.value = 'formpass'; pxDomains.value = 'dp-test.example'; btnPxTest.click(); })()`);
+  await waitFor(async () => (await evalIn('import("./lib/settings.js").then(m => m.getSettings()).then(s => s.proxy.username)')) === 'formuser', 10000, 'form saved by Test').catch(async (e) => { console.log('   pxMsg:', await evalIn('pxMsg.textContent'), '| toast:', await evalIn('document.getElementById("toast").textContent'), '| perms:', JSON.stringify(await evalIn('chrome.permissions.getAll()'))); throw e; });
+  const saved = await evalIn('import("./lib/settings.js").then(m => m.getSettings()).then(s => ({ enabled: s.proxy.enabled, domains: s.proxy.domains, list: s.proxy.list.length }))');
+  check('Test saves what is on screen before testing', () => { assert.equal(saved.enabled, true); assert.deepEqual(saved.domains, ['dp-test.example']); assert.equal(saved.list, 0); });
+  await waitFor(async () => /Test (passed|failed)/.test(await evalIn('pxMsg.textContent')), 40000, 'test result shown');
+  check('Proxy page shows status cards and the saved list', () => assert.equal(listText.split('\n').length, 2));
+
+  console.log('Switch after N page visits');
+  await evalIn(`import('./lib/settings.js').then(m => m.saveSettings({ enrich: { perDomainDelaySec: 1 }, proxy: { enabled: true, host: '', port: '', username: '', password: '', rotateMinutes: 0, rotateAfterVisits: 2, autoConnectWithVisits: true, domains: ['dp-test.example'], list: [{ host: '127.0.0.1', port: ${P2}, username: 'dpuser', password: 'dppass' }, { host: '127.0.0.1', port: ${P3}, username: 'dpuser2', password: 'dppass2' }] } })).then(() => chrome.runtime.sendMessage({cmd: 'settingsChanged'}))`);
+  await evalIn('chrome.storage.local.set({ proxyState: { connected: false, index: 0 } })');
+  for (const sub of ['va', 'vb', 'vc']) {
+    const url = `http://${sub}.dp-test.example/job`;
+    await evalIn(`import('./lib/db.js').then(m => m.put('results', { urlNorm: '${url}', url: '${url}', title: 't', snippet: '', domain: '${sub}.dp-test.example', dorkIds: [1], seenCount: 1, enrich: 'none', capturedAt: Date.now() }))`);
+  }
+  const p1Before = proxyLog.length; const p2Before = proxy2Log.length;
+  await cmd('enrichStart');
+  await waitFor(async () => (await db('results')).filter((r) => /v[abc]\.dp-test/.test(r.url) && r.enrich === 'none').length === 0, 60000, 'three page visits');
+  await cmd('enrichStop');
+  const pages1 = proxyLog.slice(p1Before).filter((p) => p.authed && /v[abc]\.dp-test\.example\/job/.test(p.url)).length;
+  const pages2 = proxy2Log.slice(p2Before).filter((p) => p.authed && /v[abc]\.dp-test\.example\/job/.test(p.url)).length;
+  check('After 2 page visits through proxy 1, the next visit goes through proxy 2', () => { assert.equal(pages1, 2); assert.equal(pages2, 1); });
+
+  console.log('Proxy for all page visits');
+  await evalIn(`import('./lib/settings.js').then(m => m.saveSettings({ proxy: { allPageVisits: true, domains: [], rotateAfterVisits: 2 } })).then(() => chrome.runtime.sendMessage({cmd: 'settingsChanged'}))`);
+  await evalIn('chrome.storage.local.set({ proxyState: { connected: false, index: 0 } })');
+  for (const sub of ['xa', 'xb', 'xc']) {
+    const url = `http://${sub}.allvisit.test/stellen`;
+    await evalIn(`import('./lib/db.js').then(m => m.put('results', { urlNorm: '${url}', url: '${url}', title: 't', snippet: '', domain: '${sub}.allvisit.test', dorkIds: [1], seenCount: 1, enrich: 'none', capturedAt: Date.now() }))`);
+  }
+  const a1 = proxyLog.length; const a2 = proxy2Log.length;
+  await cmd('enrichStart');
+  await waitFor(async () => (await db('results')).filter((r) => /allvisit\.test/.test(r.url) && r.enrich === 'none').length === 0, 60000, 'three visits to unlisted sites');
+  await cmd('enrichStop');
+  const all1 = proxyLog.slice(a1).filter((p) => p.authed && /allvisit\.test\/stellen/.test(p.url)).length;
+  const all2 = proxy2Log.slice(a2).filter((p) => p.authed && /allvisit\.test\/stellen/.test(p.url)).length;
+  const allDone = (await db('results')).filter((r) => /allvisit\.test/.test(r.url) && r.enrich === 'done').length;
+  check('All page visits: sites not on the domain list use the proxy', () => { assert.equal(all1 + all2, 3); assert.equal(allDone, 3); });
+  check('All page visits: proxy switches after 2 visits', () => { assert.equal(all1, 2); assert.equal(all2, 1); });
+  check('All page visits: no search-engine request went through a proxy', () => assert.ok(![...proxyLog, ...proxy2Log].some((p) => /bing\.com|google\.|duckduckgo/.test(p.url))));
+  await evalIn(`import('./lib/settings.js').then(m => m.saveSettings({ proxy: { allPageVisits: false, domains: ['dp-test.example'] } })).then(() => chrome.runtime.sendMessage({cmd: 'settingsChanged'}))`);
+
+  console.log('Diagnostics');
+  await evalIn(`document.querySelector('#nav a[data-page=logs]').click()`);
+  await waitFor(async () => (await evalIn('document.getElementById("diagText").textContent')).includes('Latest log lines'), 10000, 'diagnostics');
+  const diag = await evalIn('document.getElementById("diagText").textContent');
+  check('Diagnostics show background status, proxy setup and logs', () => { assert.ok(diag.includes('answers (')); assert.ok(diag.includes('Proxy list entries')); assert.ok(diag.includes('127.0.0.1:')); });
+  check('Diagnostics contain no proxy password or full username', () => { assert.ok(!diag.includes('dppass')); assert.ok(!diag.includes('dpuser')); });
+
+  console.log('Companies & career pages');
+  const B = `http://127.0.0.1:${site.address().port}`;
+  const L = `http://localhost:${site.address().port}`;
+  const addResult = (url, company) => evalIn(`window.__dp.db.put('results', { urlNorm: '${url}', url: '${url}', title: 'Werkstudent', snippet: '', domain: new URL('${url}').host, dorkIds: [1], seenCount: 1, enrich: 'done', capturedAt: Date.now(), extracted: { job_source: 'json-ld', job_company: '${company}' } })`);
+  await addResult(`${B}/produkte/roboter`, 'ACME Robotics GmbH');
+  await addResult(`${L}/news/werkstudent`, 'Beta Systems AG');
+  await addResult('https://de.indeed.com/viewjob?jk=77', 'Krones AG');
+  await addResult('https://join.com/companies/betterdoc/17032539-working-student', 'BetterDoc GmbH');
+  const homeBefore = hits['/'] || 0;
+  const ref = await cmd('companiesRefresh');
+  let cos = await db('companies');
+  const co = (k) => cos.find((x) => x.key === k) || {};
+  check('Company list built from results', () => { assert.ok(ref.companies >= 4); assert.equal(co('betterdoc').status, 'found'); assert.equal(co('betterdoc').careerUrl, 'https://join.com/companies/betterdoc'); assert.equal(co('acme robotics').status, 'to_check'); assert.equal(co('krones').status, 'needs_search'); });
+  await cmd('careersStart');
+  await waitFor(async () => { await cmd('careersTick'); cos = await db('companies'); return ['acme robotics', 'beta systems'].every((k) => co(k).status !== 'to_check'); }, 60000, 'career pages of the two test websites');
+  await cmd('careersStop');
+  check('Career page found from the homepage link (LinkedIn link ignored)', () => { assert.equal(co('acme robotics').status, 'found'); assert.equal(co('acme robotics').careerUrl, `${B}/unternehmen/karriere`); assert.equal(co('acme robotics').via, 'link on homepage'); assert.ok((hits['/'] || 0) > homeBefore); });
+  check('Career page found at /karriere when the homepage has no link', () => { assert.equal(co('beta systems').status, 'found'); assert.equal(co('beta systems').careerUrl, `${L}/karriere`); assert.ok(co('beta systems').via.includes('/karriere')); });
+  check('Job-board companies are not visited, private paths never requested', () => { assert.equal(co('krones').status, 'needs_search'); assert.equal(hits['/private/secret'] || 0, 0); });
+  const q = await evalIn('window.__dp.queueCareerSearches()');
+  const searchDork = (await db('dorks')).find((d) => d.forCompany === 'krones');
+  cos = await db('companies');
+  check('"Search for the rest" queues one search per company without a website', () => { assert.ok(q.added >= 1); assert.ok(searchDork); assert.equal(searchDork.query, '"Krones AG" Karriere Stellenangebote'); assert.equal(searchDork.status, 'pending'); assert.equal(co('krones').status, 'search_queued'); });
+  await evalIn(`window.__dp.db.put('results', { urlNorm: 'https://www.krones.com/de/karriere/stellenangebote.php', url: 'https://www.krones.com/de/karriere/stellenangebote.php', title: 'Karriere', snippet: '', domain: 'www.krones.com', dorkIds: [${searchDork.id}], seenCount: 1, rank: 1, enrich: 'none', capturedAt: Date.now() })`);
+  await cmd('companiesRefresh');
+  cos = await db('companies');
+  check('A queued search\'s result becomes the career page', () => { assert.equal(co('krones').status, 'found'); assert.equal(co('krones').careerUrl, 'https://www.krones.com/de/karriere/'); assert.equal(co('krones').via, 'search result'); });
+  await evalIn(`document.querySelector('#nav a[data-page=companies]').click()`);
+  await waitFor(async () => (await evalIn('document.getElementById("coRows").textContent')).includes('ACME Robotics'), 10000, 'companies page');
+  const coText = await evalIn('document.getElementById("coRows").textContent');
+  const coExp = await evalIn("window.__dp.exportCompanies('excel')");
+  check('Companies page and export show the career pages', () => { assert.ok(coText.includes('/unternehmen/karriere')); assert.ok(coExp.content.startsWith('\uFEFFCompany;Career page;Status;')); assert.ok(coExp.content.includes('https://join.com/companies/betterdoc')); assert.ok(coExp.content.includes(`${L}/karriere`)); });
+
+  await evalIn('window.__dp.clearCompanies()');
+  const afterClear = await db('companies');
+  const resultsKept = (await db('results')).length;
+  check('Clear list empties the company list but keeps the results', () => { assert.equal(afterClear.length, 0); assert.ok(resultsKept > 0); });
+
+  console.log('Direct apply');
+  const direct = await evalIn("window.__dp.exportData('direct', 'csv')");
+  check('Direct-apply export keeps company sites and career systems, drops job portals', () => {
+    assert.ok(direct.content.includes('https://join.com/companies/betterdoc/17032539-working-student'));
+    assert.ok(direct.content.includes('/job/'));
+    assert.ok(!direct.content.includes('indeed.com/viewjob'));
+    assert.ok(direct.content.includes('career system'));
+  });
+  await evalIn(`document.querySelector('#nav a[data-page=results]').click()`);
+  await evalIn(`(() => { const s = document.getElementById('resSource'); s.value = 'job_portal'; s.dispatchEvent(new Event('change')); })()`);
+  await waitFor(async () => (await evalIn('document.getElementById("resRows").textContent')).includes('indeed.com'), 10000, 'job-portal filter');
+  const portalRows = await evalIn('document.getElementById("resRows").textContent');
+  check('Results filter by source', () => { assert.ok(portalRows.includes('job portal')); assert.ok(!portalRows.includes('join.com')); });
+  await evalIn("document.getElementById('impNoPortals').checked = true");
+  const portalText = JSON.stringify('"Werkstudent" DevOps zzportal\nsite:jobs.example.de Werkstudent zzportal');
+  await evalIn(`window.__dp.previewImport(${portalText}, 'portal test').then(p => window.__dp.commitImport(p))`);
+  const pd = (await db('dorks')).filter((d) => d.query.includes('zzportal'));
+  check('Import can keep job portals out of searches (raw line unchanged)', () => {
+    const one = pd.find((d) => d.raw.startsWith('"Werkstudent"'));
+    assert.ok(one.query.endsWith('-site:monster.de -site:kimeta.de'));
+    assert.ok(one.query.includes('-site:indeed.com -site:stepstone.de'));
+    assert.equal(one.raw, '"Werkstudent" DevOps zzportal');
+    assert.equal(pd.find((d) => d.raw.startsWith('site:')).query, 'site:jobs.example.de Werkstudent zzportal');
+  });
+
+  const logs = await db('logs');
+  check('Logs contain no proxy password', () => assert.ok(!JSON.stringify(logs).includes('dppass')));
+
+  await closeChrome();
+}
+
+main()
+  .catch((e) => { results.push([false, 'run', e.stack || e.message]); console.error(e); })
+  .finally(async () => {
+    try { if (chrome && chrome.exitCode === null) chrome.kill(); } catch { /* ignore */ }
+    site.close(); proxy.close(); proxy2.close();
+    await sleep(500);
+    for (const d of [profile, extDir]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* locked */ } }
+    const failedChecks = results.filter((r) => !r[0]);
+    console.log(`\n${results.length - failedChecks.length}/${results.length} checks passed`);
+    process.exit(failedChecks.length ? 1 : 0);
+  });
