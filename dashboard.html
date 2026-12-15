@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DorkPilot</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand">Dork<span>Pilot</span></div>
+  <nav id="nav">
+    <a data-page="overview" class="active">Overview</a>
+    <a data-page="queue">Queue</a>
+    <a data-page="results">Results</a>
+    <a data-page="companies">Companies</a>
+    <a data-page="extraction">Page visits</a>
+    <a data-page="proxy">Proxy</a>
+    <a data-page="logs">Logs</a>
+    <a data-page="settings">Settings</a>
+  </nav>
+  <div class="side-foot" id="sideStatus">Idle</div>
+</aside>
+
+<main>
+  <div id="banner" class="banner hidden"></div>
+
+  <!-- OVERVIEW -->
+  <section id="page-overview" class="page">
+    <header class="page-head">
+      <h1>Overview</h1>
+      <div class="actions">
+        <button id="btnStart" class="primary">Start</button>
+        <button id="btnNext" class="primary">Next ▶</button>
+        <button id="btnSkip">Skip</button>
+        <button id="btnPause">Pause</button>
+        <button id="btnStop">Stop</button>
+        <button id="btnRetry">Retry failed</button>
+      </div>
+    </header>
+    <div class="current card" id="currentBox"></div>
+    <div class="progress"><div id="progressBar"></div></div>
+    <div class="muted" id="progressText"></div>
+    <div class="grid" id="statCards"></div>
+    <h2>Page visits</h2>
+    <div class="actions">
+      <button id="btnEnrichStart" class="primary">Start page visits</button>
+      <button id="btnEnrichStop">Stop page visits</button>
+    </div>
+    <div class="grid" id="enrichCards"></div>
+    <p class="muted small">Searches: you press <b>Next</b> (or Alt+Shift+N) for each dork; DorkPilot opens the search, saves the results and moves on. Page visits run on their own, only where robots.txt allows.</p>
+  </section>
+
+  <!-- QUEUE -->
+  <section id="page-queue" class="page hidden">
+    <header class="page-head"><h1>Queue</h1></header>
+    <div class="card">
+      <h2>Import dorks</h2>
+      <p class="muted small">One query per line. The text is kept exactly as written. Empty lines are counted, duplicates are kept and marked.</p>
+      <div class="row">
+        <input type="file" id="fileInput" accept=".txt,text/plain">
+        <span class="muted small">or paste below</span>
+      </div>
+      <textarea id="pasteInput" rows="6" placeholder='site:jobs.example.com "Werkstudent" Robotics'></textarea>
+      <label class="chk"><input type="checkbox" id="impNoPortals"> Keep job portals out of these searches: adds <code>-site:indeed.com -site:stepstone.de -site:xing.com -site:linkedin.com …</code> to each dork (not to dorks that already have <code>site:</code>). The line in your file stays as written.</label>
+      <div class="actions"><button id="btnPreview">Check lines</button></div>
+      <div id="importPreview" class="hidden">
+        <div class="grid" id="previewCards"></div>
+        <div id="previewFlags" class="small"></div>
+        <div class="actions">
+          <button id="btnImport" class="primary">Add to queue</button>
+          <button id="btnCancelImport">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row between">
+        <h2>Dorks</h2>
+        <div class="row">
+          <select id="dorkStatusFilter">
+            <option value="">All statuses</option>
+            <option>pending</option><option>running</option><option>done</option><option>failed</option>
+            <option>skipped</option><option>duplicate</option><option>held</option>
+          </select>
+          <input id="dorkSearch" type="search" placeholder="Search dorks">
+          <button id="btnReleaseHeld">Release held</button>
+          <button id="btnClearQueue" class="danger">Clear queue</button>
+        </div>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>#</th><th>Line</th><th>Dork</th><th>Status</th><th>Pages</th><th>Results</th><th>New</th><th>Flags / error</th><th></th></tr></thead>
+        <tbody id="dorkRows"></tbody>
+      </table>
+      <div class="pager" id="dorkPager"></div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="page-results" class="page hidden">
+    <header class="page-head"><h1>Results</h1></header>
+    <div class="card">
+      <div class="row wrap">
+        <input id="resSearch" type="search" placeholder="Search title, URL, snippet, extracted data">
+        <input id="resDomain" type="search" placeholder="Domain">
+        <input id="resDork" type="number" min="1" placeholder="Dork #">
+        <select id="resSource">
+          <option value="">Any source</option>
+          <option value="direct">Direct apply only (company site + career system)</option>
+          <option value="company_site">Company site</option>
+          <option value="career_system">Career system (JOIN, Personio, …)</option>
+          <option value="job_portal">Job portal (Indeed, StepStone, …)</option>
+          <option value="other">Other</option>
+        </select>
+        <select id="resEnrich">
+          <option value="">Any visit status</option>
+          <option>none</option><option>done</option><option>retry</option><option>failed</option>
+          <option>blocked_robots</option><option>denied</option><option>not_html</option><option>no_permission</option><option>no_url</option>
+        </select>
+        <select id="resSort">
+          <option value="capturedAt:desc">Newest first</option>
+          <option value="capturedAt:asc">Oldest first</option>
+          <option value="domain:asc">Domain A–Z</option>
+          <option value="title:asc">Title A–Z</option>
+          <option value="seenCount:desc">Found most often</option>
+        </select>
+      </div>
+      <div class="row wrap between">
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="resSelectPage"> Select page</label>
+          <span id="resSelCount" class="muted small"></span>
+          <button id="btnResDelete" class="danger">Delete selected</button>
+        </div>
+        <div class="row">
+          <select id="expScope">
+            <option value="all">All results</option>
+            <option value="filtered">Filtered results</option>
+            <option value="selected">Selected results</option>
+            <option value="direct">Direct-apply ads only (no job portals)</option>
+            <option value="companies">Companies (one row per company)</option>
+            <option value="unique">Unique URLs</option>
+            <option value="byDork">Grouped by dork</option>
+            <option value="failedDorks">Failed dorks (to re-import)</option>
+            <option value="report">Execution report</option>
+          </select>
+          <select id="expFormat">
+            <option value="csv">CSV</option>
+            <option value="excel">Excel CSV</option>
+            <option value="json">JSON</option>
+            <option value="txt">TXT</option>
+          </select>
+          <button id="btnExport" class="primary">Export</button>
+        </div>
+      </div>
+      <table class="tbl">
+        <thead><tr><th></th><th>Title / URL</th><th>Company / domain</th><th>Snippet</th><th>Dorks</th><th>Visit</th><th>Extracted</th></tr></thead>
+        <tbody id="resRows"></tbody>
+      </table>
+      <div class="pager" id="resPager"></div>
+    </div>
+  </section>
+
+  <!-- PAGE VISITS / EXTRACTION -->
+  <section id="page-companies" class="page hidden">
+    <header class="page-head">
+      <h1>Companies &amp; career pages</h1>
+      <div class="actions">
+        <button id="btnCoRefresh">Update list from results</button>
+        <button id="btnCoStart" class="primary">Find career pages</button>
+        <button id="btnCoStop">Stop</button>
+        <button id="btnCoSearch">Search for the rest</button>
+        <button id="btnCoExport">Export (Excel CSV)</button>
+        <button id="btnCoClear">Clear list</button>
+      </div>
+    </header>
+    <p class="muted small">Every company found in your results gets its career page. It comes straight from the result address where possible (JOIN, Personio, Greenhouse, jobs.siemens.com, …/karriere). Otherwise DorkPilot visits the company's homepage, follows its "Karriere" / "Careers" / "Jobs" link, or tries /karriere, /careers and /jobs. These visits follow the page-visit rules: robots.txt, the delay per site and the daily limit. Companies seen only on job boards have no website yet: "Search for the rest" adds one search per company to the queue, which you run with Next as usual.</p>
+    <div class="row"><button id="btnCoAllow">Allow page visits</button><span id="coPerm" class="muted small"></span></div>
+    <div class="grid" id="coCards"></div>
+    <div class="card">
+      <div class="row wrap">
+        <input id="coSearch" type="search" placeholder="Search company" class="grow">
+        <select id="coStatus">
+          <option value="">All statuses</option>
+          <option value="found">found</option><option value="to_check">to_check</option><option value="needs_search">needs_search</option>
+          <option value="search_queued">search_queued</option><option value="not_found">not_found</option><option value="denied">denied</option><option value="no_permission">no_permission</option>
+        </select>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Company</th><th>Career page</th><th>Status</th><th>Found via / note</th><th>Ads</th><th>Example ad</th></tr></thead>
+        <tbody id="coRows"></tbody>
+      </table>
+      <div id="coPager" class="row small"></div>
+    </div>
+  </section>
+
+  <section id="page-extraction" class="page hidden">
+    <header class="page-head"><h1>Page visits &amp; extraction</h1></header>
+    <div class="card">
+      <h2>Permission</h2>
+      <p class="muted small">Visiting result pages needs Chrome's permission to read websites. DorkPilot then only requests public pages, one site at a time, never with your cookies, and never where robots.txt says no.</p>
+      <div class="row"><button id="btnAllowVisits" class="primary">Allow page visits</button><span id="permStatus" class="muted small"></span></div>
+    </div>
+    <div class="card">
+      <h2>Fields</h2>
+      <div class="row wrap" id="fieldChecks"></div>
+      <div class="row wrap">
+        <label>Max links per page <input type="number" id="exMaxLinks" min="1" max="500"></label>
+        <label class="chk"><input type="checkbox" id="exJob"> Job preset (company, job title, location, type, date, description, apply link)</label>
+      </div>
+      <label>Keywords to look for (comma separated) <input id="exKeywords" type="text" placeholder="Werkstudent, ROS2, Python"></label>
+    </div>
+    <div class="card">
+      <div class="row between"><h2>Custom rules</h2><button id="btnAddRule">Add rule</button></div>
+      <p class="muted small">Name · site (e.g. <code>jobs.example.com</code> or <code>*</code>) · CSS selector · attribute (empty = text) · all matches · optional regex (first group is kept)</p>
+      <div id="ruleRows"></div>
+    </div>
+    <div class="card">
+      <h2>Visit settings</h2>
+      <div class="row wrap">
+        <label>Parallel sites <input type="number" id="enConc" min="1" max="4"></label>
+        <label>Seconds between requests to one site <input type="number" id="enDelay" min="2" max="600"></label>
+        <label>Timeout (s) <input type="number" id="enTimeout" min="5" max="60"></label>
+        <label>Retries <input type="number" id="enRetries" min="0" max="10"></label>
+        <label>Max page size (KB) <input type="number" id="enMaxKb" min="64" max="10240"></label>
+        <label>Daily page-visit limit <input type="number" id="enDaily" min="1"></label>
+      </div>
+      <div class="actions"><button id="btnSaveExtract" class="primary">Save</button></div>
+    </div>
+    <div class="card">
+      <h2>Test on one URL</h2>
+      <div class="row"><input id="testUrl" type="url" placeholder="https://…" class="grow"><button id="btnTestUrl">Test</button></div>
+      <pre id="testOut" class="out"></pre>
+    </div>
+  </section>
+
+  <!-- PROXY -->
+  <section id="page-proxy" class="page hidden">
+    <header class="page-head"><h1>Proxy (optional)</h1></header>
+    <div class="card warn-card small">
+      Off by default. Only the domains you list go through the proxy, and only page visits use them. Search engines always connect directly. A block (403/429/CAPTCHA) pauses that site; the proxy is never used to get around it. Chrome applies proxy settings to the whole Chrome profile, so a separate Chrome profile for DorkPilot is recommended.
+    </div>
+    <div class="card">
+      <h2>Connection</h2>
+      <label class="chk"><input type="checkbox" id="pxEnabled"> Enable proxy module</label>
+      <div class="row wrap">
+        <label>Host <input id="pxHost" type="text" placeholder="p.webshare.io" autocomplete="off"></label>
+        <label>Port <input id="pxPort" type="number" min="1" max="65535" placeholder="80"></label>
+        <label>Username <input id="pxUser" type="text" autocomplete="off"></label>
+        <label>Password <input id="pxPass" type="password" autocomplete="new-password"></label>
+      </div>
+      <label>Domains that may use the proxy (one per line)<textarea id="pxDomains" rows="4" placeholder="example.com"></textarea></label>
+      <label>Proxy list (optional, one per line: <code>ip:port:username:password</code>, or <code>ip:port</code> to use the username/password above). Paste Webshare's "Direct Connection" list here.<textarea id="pxList" rows="4" placeholder="185.0.0.1:6001:user:pass" autocomplete="off" spellcheck="false"></textarea></label>
+      <div class="row wrap">
+        <label>Switch to the next proxy every (minutes, 0 = never) <input id="pxRotate" type="number" min="0" max="1440" value="0"></label>
+        <label>…or after every (page visits, 0 = never) <input id="pxRotateVisits" type="number" min="0" max="100000" value="0"></label>
+      </div>
+      <p class="muted small">Switching follows this timer only. If a site blocks or rate-limits DorkPilot, that site is paused; DorkPilot never switches IP to get around it. With an empty list, the Host/Port above is used: Webshare's <code>p.webshare.io</code> with a <code>-rotate</code> username already changes IP on every request.</p>
+      <label class="chk"><input type="checkbox" id="pxAll"> Use the proxy for <b>all page visits</b> (every job page and company website DorkPilot visits, not only the domains above). Search engines and your own browsing stay direct.</label>
+      <label class="chk"><input type="checkbox" id="pxAuto"> Connect automatically while page visits or the career-page search run, disconnect when they stop</label>
+      <p class="muted small">From your Webshare dashboard copy host, port, username and password (HTTP proxy). Credentials stay in this browser only and are never logged or exported.</p>
+      <div class="actions">
+        <button id="btnPxSave" class="primary">Save</button>
+        <button id="btnPxTest">Test</button>
+        <button id="btnPxConnect">Connect</button>
+        <button id="btnPxDisconnect">Disconnect</button>
+        <button id="btnPxNext">Switch proxy now</button>
+      </div>
+    </div>
+    <div class="card"><h2>Status</h2><div class="grid" id="pxCards"><p class="muted">Loading…</p></div><p id="pxMsg" class="small"></p></div>
+  </section>
+
+  <!-- LOGS -->
+  <section id="page-logs" class="page hidden">
+    <header class="page-head">
+      <h1>Logs</h1>
+      <div class="actions">
+        <select id="logLevel"><option value="">All</option><option>info</option><option>warn</option><option>error</option></select>
+        <button id="btnLogExport">Export TXT</button>
+        <button id="btnLogClear" class="danger">Clear</button>
+      </div>
+    </header>
+    <div class="card">
+      <h2>Diagnostics</h2>
+      <p class="muted small">A summary for troubleshooting: DorkPilot's state, proxy setup and the latest log lines. Passwords are removed and usernames shortened, so you can screenshot it or send the file.</p>
+      <div class="actions">
+        <button id="btnDiagRefresh" class="primary">Refresh</button>
+        <button id="btnDiagCopy">Copy to clipboard</button>
+        <button id="btnDiagDownload">Download as file</button>
+      </div>
+      <pre id="diagText" class="diag">Click Refresh.</pre>
+    </div>
+    <div class="card"><table class="tbl"><thead><tr><th>Time</th><th>Level</th><th>Message</th><th>Details</th></tr></thead><tbody id="logRows"></tbody></table></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="page-settings" class="page hidden">
+    <header class="page-head"><h1>Settings</h1></header>
+    <div class="card">
+      <h2>Search</h2>
+      <div class="row wrap">
+        <label>Search engine <select id="stEngine"></select></label>
+        <label>Search region <select id="stRegion"><option value="de">Germany</option><option value="at">Austria</option><option value="ch">Switzerland</option><option value="">No region (engine default)</option></select></label>
+        <label>Google domain <select id="stGoogleDomain"><option>google.com</option><option>google.de</option></select></label>
+        <label>Interface language (hl, optional) <input id="stLang" type="text" maxlength="5" placeholder="de"></label>
+        <label>Pages per dork <input id="stPages" type="number" min="1" max="10"></label>
+        <label>Minimum seconds between searches <input id="stInterval" type="number" min="3" max="600"></label>
+        <label>Daily search limit <input id="stDaily" type="number" min="1"></label>
+      </div>
+      <label>Dorks with operators the engine does not document
+        <select id="stPolicy"><option value="flag">Run them and mark them</option><option value="hold">Hold them until I release them</option></select>
+      </label>
+    </div>
+    <div class="card" id="customEngineCard">
+      <h2>Custom search site</h2>
+      <p class="muted small">Any site with a search page. Use <code>{query}</code> and optionally <code>{page}</code> (1, 2, …), <code>{start}</code> (0, 10, …) or <code>{offset}</code> (0, 1, …).</p>
+      <label>URL template <input id="ceTemplate" type="url" placeholder="https://jobs.example.com/search?q={query}&amp;page={page}" class="grow"></label>
+      <div class="row wrap">
+        <label>Result block selector <input id="ceResult" type="text"></label>
+        <label>Link selector <input id="ceLink" type="text"></label>
+        <label>Title selector <input id="ceTitle" type="text"></label>
+        <label>Snippet selector <input id="ceSnippet" type="text"></label>
+        <label class="chk"><input type="checkbox" id="cePaging"> Has pages</label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Schedule &amp; storage</h2>
+      <div class="row wrap">
+        <label>Daily session time (Chrome must be open) <input id="stSchedule" type="time"></label>
+        <label class="chk"><input type="checkbox" id="stSchedEnrich"> Start page visits automatically at that time</label>
+        <label>Keep logs (days) <input id="stRetLogs" type="number" min="1"></label>
+        <label>Keep search history (days) <input id="stRetAtt" type="number" min="1"></label>
+      </div>
+    </div>
+    <div class="actions"><button id="btnSaveSettings" class="primary">Save settings</button></div>
+    <div class="card danger-zone">
+      <h2>Delete data</h2>
+      <div class="actions">
+        <button id="btnClearResults" class="danger">Delete all results</button>
+        <button id="btnResetAll" class="danger">Delete everything</button>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast hidden"></div>
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>
