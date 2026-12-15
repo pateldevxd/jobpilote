@@ -96,6 +96,9 @@ Settings → Daily session time opens the dashboard at that time and can start p
 npm test        # unit tests (Node 20+, no dependencies)
 npm run e2e     # loads the extension into a temporary headless Chrome against a local test site and proxy
 npm run zip     # builds dist/DorkPilot-1.0.0.zip
+npm start       # opens a separate Chrome window with DorkPilot loaded
 ```
+
+`npm start` works on Windows, macOS and Linux. On Linux it finds Google Chrome or Chromium in `/usr/bin` or `/snap/bin`; anywhere else, set `CHROME_PATH=/path/to/chrome`. The profile folder is `~/.dorkpilot-chrome` (change it with `DORKPILOT_PROFILE`).
 
 See ARCHITECTURE.md, PROJECT_STATUS.md and TROUBLESHOOTING.md.
