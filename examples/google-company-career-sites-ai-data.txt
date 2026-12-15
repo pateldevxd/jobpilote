@@ -1,0 +1,67 @@
+site:jobs.personio.de "Werkstudent" "Data Science"
+site:jobs.personio.de "Werkstudent" "Data Analyst"
+site:jobs.personio.de "Werkstudent" "Machine Learning"
+site:jobs.personio.de "Werkstudent" "KI"
+site:jobs.personio.de "Working Student" "Data"
+site:jobs.personio.com "Werkstudent" "Data"
+site:join.com "Werkstudent" "Data Science"
+site:join.com "Werkstudent" "Data Analyst"
+site:join.com "Werkstudent" "Machine Learning"
+site:join.com "Working Student" "AI"
+site:boards.greenhouse.io "Working Student" "Data"
+site:boards.greenhouse.io "Werkstudent" "Data"
+site:job-boards.greenhouse.io "Working Student" "Data"
+site:job-boards.greenhouse.io "Working Student" "Machine Learning"
+site:jobs.lever.co "Working Student" "Data"
+site:jobs.lever.co "Werkstudent" "Data"
+site:jobs.ashbyhq.com "Working Student" "Data"
+site:jobs.ashbyhq.com "Working Student" "AI"
+site:jobs.smartrecruiters.com "Werkstudent" "Data"
+site:jobs.smartrecruiters.com "Working Student" "Data Science"
+site:myworkdayjobs.com "Werkstudent" "Data"
+site:myworkdayjobs.com "Working Student" "Data Science"
+site:myworkdayjobs.com "Working Student" "Machine Learning"
+site:softgarden.io "Werkstudent" "Data"
+site:recruitee.com "Werkstudent" "Data"
+site:recruitee.com "Working Student" "AI"
+site:successfactors.eu "Werkstudent" "Data"
+site:successfactors.com "Werkstudent" "Data Science"
+site:jobs.sap.com "Werkstudent" "Data"
+site:jobs.bosch.com "Werkstudent" "Data"
+site:jobs.siemens.com "Werkstudent" "Data"
+site:careers.telekom.com "Working Student" "Data"
+site:careers.allianz.com "Werkstudent" "Data"
+site:jobs.zalando.com "Working Student" "Data"
+site:jobs.bmwgroup.com "Werkstudent" "Data"
+site:jobs.mercedes-benz.com "Werkstudent" "Data"
+site:jobs.fraunhofer.de "Studentische Hilfskraft" "Machine Learning"
+site:jobs.fraunhofer.de "Werkstudent" "Data"
+inurl:karriere "Werkstudent" "Data Science" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com -site:glassdoor.de
+inurl:karriere "Werkstudent" "Data Analyst" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com -site:glassdoor.de
+inurl:karriere "Werkstudent" "Machine Learning" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com -site:glassdoor.de
+inurl:karriere "Werkstudent" "Künstliche Intelligenz" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:karriere "Werkstudent" "Business Intelligence" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:careers "Working Student" "Data Science" Germany -site:linkedin.com -site:indeed.com -site:glassdoor.com
+inurl:careers "Working Student" "Machine Learning" Germany -site:linkedin.com -site:indeed.com -site:glassdoor.com
+inurl:careers "Werkstudent" "Data" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:jobs "Werkstudent" "Data Science" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com -site:glassdoor.de
+inurl:stellenangebote "Werkstudent" "Data" -site:stepstone.de -site:indeed.com -site:xing.com
+inurl:stellenanzeige "Werkstudent" "Data"
+inurl:jobs intitle:"Werkstudent" "Data Science" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+intitle:"Werkstudent" "Data Science" "Karriere" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com -site:glassdoor.de
+intitle:"Werkstudent" "Machine Learning" "Karriere" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+intitle:"Werkstudent" "Data Analytics" "Jetzt bewerben" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+intitle:"Werkstudent" "KI" "Jetzt bewerben" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+"Werkstudent (m/w/d)" "Data Science" "Jetzt bewerben" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com -site:glassdoor.de
+"Werkstudent (m/w/d)" "Machine Learning" "Jetzt bewerben" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+"Werkstudent (m/w/d)" "Data Analyst" "Jetzt bewerben" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+"Werkstudent (m/w/d)" "Generative AI" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+"Werkstudent (m/w/d)" "LLM" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+"Werkstudent (m/w/d)" "Power BI" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+"Werkstudent (m/w/d)" "Data Engineering" -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:karriere "Werkstudent" "Data" München -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:karriere "Werkstudent" "Data" Berlin -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:karriere "Werkstudent" "Data" Hamburg -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:karriere "Werkstudent" "Data" Frankfurt -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:karriere "Werkstudent" "Data" Stuttgart -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com
+inurl:karriere "Werkstudent" "Data" Köln -site:stepstone.de -site:indeed.com -site:xing.com -site:linkedin.com

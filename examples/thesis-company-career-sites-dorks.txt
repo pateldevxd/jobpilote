@@ -1,0 +1,106 @@
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:join.com
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:join.com
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:join.com
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:join.com
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:join.com
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:join.com
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.personio.de
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.personio.de
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.personio.de
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.personio.de
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.personio.de
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.personio.de
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.personio.com
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.personio.com
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.personio.com
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.personio.com
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.personio.com
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.personio.com
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:boards.greenhouse.io
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:boards.greenhouse.io
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:boards.greenhouse.io
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:boards.greenhouse.io
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:boards.greenhouse.io
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:boards.greenhouse.io
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:job-boards.greenhouse.io
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:job-boards.greenhouse.io
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:job-boards.greenhouse.io
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:job-boards.greenhouse.io
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:job-boards.greenhouse.io
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:job-boards.greenhouse.io
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.lever.co
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.lever.co
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.lever.co
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.lever.co
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.lever.co
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.lever.co
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.ashbyhq.com
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.ashbyhq.com
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.ashbyhq.com
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.ashbyhq.com
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.ashbyhq.com
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.ashbyhq.com
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.smartrecruiters.com
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:jobs.smartrecruiters.com
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.smartrecruiters.com
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:jobs.smartrecruiters.com
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.smartrecruiters.com
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:jobs.smartrecruiters.com
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:myworkdayjobs.com
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:myworkdayjobs.com
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:myworkdayjobs.com
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:myworkdayjobs.com
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:myworkdayjobs.com
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:myworkdayjobs.com
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:softgarden.io
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:softgarden.io
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:softgarden.io
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:softgarden.io
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:softgarden.io
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:softgarden.io
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:recruitee.com
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:recruitee.com
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:recruitee.com
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:recruitee.com
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:recruitee.com
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:recruitee.com
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:apply.workable.com
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:apply.workable.com
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:apply.workable.com
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:apply.workable.com
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:apply.workable.com
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:apply.workable.com
+intitle:Masterarbeit (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:teamtailor.com
+intitle:"Master Thesis" (Docker OR Kubernetes OR DevOps OR "CI/CD" OR Cloud OR Terraform) site:teamtailor.com
+intitle:Masterarbeit ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:teamtailor.com
+intitle:"Master Thesis" ("Machine Learning" OR KI OR AI OR MLOps OR LLM) site:teamtailor.com
+intitle:Masterarbeit ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:teamtailor.com
+intitle:"Master Thesis" ("Software Engineering" OR Softwareentwicklung OR "Software Development" OR Backend) site:teamtailor.com
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:join.com
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.personio.de
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.personio.com
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:boards.greenhouse.io
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:job-boards.greenhouse.io
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.lever.co
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.ashbyhq.com
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.smartrecruiters.com
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:myworkdayjobs.com
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:softgarden.io
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:recruitee.com
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:apply.workable.com
+(intitle:Bachelorarbeit OR intitle:"Bachelor Thesis") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:teamtailor.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.siemens.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.sap.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.infineon.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:bmwgroup.jobs
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.mercedes-benz.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.bosch.de
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:careers.siemens-healthineers.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.fraunhofer.de
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:careers.telekom.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.porsche.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.zeiss.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:careers.allianz.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:careers.vattenfall.com
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:jobs.kpmg.de
+(intitle:Masterarbeit OR intitle:"Master Thesis" OR intitle:Abschlussarbeit) (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR Software) site:careers.philips.com

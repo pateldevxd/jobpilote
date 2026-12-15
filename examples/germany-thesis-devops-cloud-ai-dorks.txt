@@ -1,0 +1,118 @@
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:stepstone.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:stepstone.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:stepstone.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:stepstone.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:stepstone.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:stepstone.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:de.indeed.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:de.indeed.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:de.indeed.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:de.indeed.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:de.indeed.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:de.indeed.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:xing.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:xing.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:xing.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:xing.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:xing.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:xing.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:de.linkedin.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:de.linkedin.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:de.linkedin.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:de.linkedin.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:de.linkedin.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:de.linkedin.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:glassdoor.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:glassdoor.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:glassdoor.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:glassdoor.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:glassdoor.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:glassdoor.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:jobteaser.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:jobteaser.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:jobteaser.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:jobteaser.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:jobteaser.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:jobteaser.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:academics.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:academics.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:academics.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:academics.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:academics.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:academics.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:get-in-it.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:get-in-it.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:get-in-it.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:get-in-it.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:get-in-it.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:get-in-it.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:jobvector.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:jobvector.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:jobvector.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:jobvector.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:jobvector.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:jobvector.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:praktikum.info
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:praktikum.info
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:praktikum.info
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:praktikum.info
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:praktikum.info
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:praktikum.info
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes) site:absolventa.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR "CI/CD") site:absolventa.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure) site:absolventa.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR AI) site:absolventa.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (MLOps OR "Platform Engineering" OR SRE) site:absolventa.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Software Engineering" OR Softwareentwicklung) site:absolventa.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes OR DevOps OR "CI/CD") site:jobs.personio.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure OR "Software Engineering") site:jobs.personio.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR MLOps) site:jobs.personio.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes OR DevOps OR "CI/CD") site:join.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure OR "Software Engineering") site:join.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR MLOps) site:join.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes OR DevOps OR "CI/CD") site:boards.greenhouse.io
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure OR "Software Engineering") site:boards.greenhouse.io
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR MLOps) site:boards.greenhouse.io
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes OR DevOps OR "CI/CD") site:jobs.lever.co
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure OR "Software Engineering") site:jobs.lever.co
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR MLOps) site:jobs.lever.co
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes OR DevOps OR "CI/CD") site:jobs.smartrecruiters.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure OR "Software Engineering") site:jobs.smartrecruiters.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR MLOps) site:jobs.smartrecruiters.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes OR DevOps OR "CI/CD") site:myworkdayjobs.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure OR "Software Engineering") site:myworkdayjobs.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR MLOps) site:myworkdayjobs.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes OR DevOps OR "CI/CD") site:softgarden.io
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure OR "Software Engineering") site:softgarden.io
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR MLOps) site:softgarden.io
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (Docker OR Kubernetes OR DevOps OR "CI/CD") site:successfactors.eu
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Cloud" OR AWS OR Azure OR "Software Engineering") site:successfactors.eu
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") ("Machine Learning" OR KI OR MLOps) site:successfactors.eu
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:jobs.siemens.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:jobs.sap.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:jobs.infineon.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:bmwgroup.jobs
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:jobs.mercedes-benz.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:jobs.bosch.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:careers.siemens-healthineers.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:jobs.fraunhofer.de
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:careers.telekom.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:jobs.porsche.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:jobs.zeiss.com
+("Masterarbeit" OR "Master Thesis" OR "Abschlussarbeit") (DevOps OR Kubernetes OR Cloud OR "Machine Learning" OR "Software") site:careers.allianz.com
+("Bachelorarbeit" OR "Bachelor Thesis") (Docker OR Kubernetes) Germany
+("Bachelorarbeit" OR "Bachelor Thesis") (DevOps OR "CI/CD") Germany
+("Bachelorarbeit" OR "Bachelor Thesis") ("Cloud" OR AWS OR Azure) Germany
+("Bachelorarbeit" OR "Bachelor Thesis") ("Machine Learning" OR KI OR AI) Germany
+("Bachelorarbeit" OR "Bachelor Thesis") (MLOps OR "Platform Engineering" OR SRE) Germany
+("Bachelorarbeit" OR "Bachelor Thesis") ("Software Engineering" OR Softwareentwicklung) Germany
+"Masterarbeit" Docker "Jetzt bewerben"
+"Masterarbeit" Kubernetes "Jetzt bewerben"
+"Masterarbeit" DevOps "Jetzt bewerben"
+"Masterarbeit" "CI/CD" "Jetzt bewerben"
+"Masterarbeit" "Cloud Native" "Jetzt bewerben"
+"Masterarbeit" "Infrastructure as Code" "Jetzt bewerben"
+"Masterarbeit" Terraform "Jetzt bewerben"
+"Masterarbeit" "Machine Learning" "Jetzt bewerben"
+"Masterarbeit" MLOps "Jetzt bewerben"
+"Masterarbeit" "Large Language Models" "Jetzt bewerben"

@@ -1,0 +1,108 @@
+"Werkstudent" "Data Science" site:stepstone.de
+"Werkstudent" "Data Analytics" site:stepstone.de
+"Werkstudent" "Data Analyst" site:stepstone.de
+"Werkstudent" "Machine Learning" site:stepstone.de
+"Werkstudent" "Künstliche Intelligenz" site:stepstone.de
+"Werkstudent" "Business Intelligence" site:stepstone.de
+"Werkstudent" "Data Engineering" site:stepstone.de
+"Werkstudent" "Data Science" site:de.indeed.com
+"Werkstudent" "Data Analyst" site:de.indeed.com
+"Werkstudent" "Machine Learning" site:de.indeed.com
+"Werkstudent" KI site:de.indeed.com
+"Werkstudent" "Power BI" site:de.indeed.com
+"Werkstudent" "Data Science" site:xing.com
+"Werkstudent" "Data Analytics" site:xing.com
+"Werkstudent" "Machine Learning" site:xing.com
+"Working Student" "Data Science" site:de.linkedin.com
+"Working Student" "Machine Learning" site:de.linkedin.com
+"Working Student" "Data Analyst" site:de.linkedin.com
+"Working Student" "AI" Germany site:de.linkedin.com
+"Werkstudent" "Data Science" site:glassdoor.de
+"Werkstudent" "Data Analyst" site:glassdoor.de
+"Werkstudent" "Data" site:workingstudentjobs.de
+"Werkstudent" "Data Science" site:jobvector.de
+"Werkstudent" "Machine Learning" site:jobvector.de
+"Werkstudent" "Data" site:get-in-it.de
+"Werkstudent" "Data Science" site:absolventa.de
+"Werkstudent" "Data" site:studentjob.de
+"Werkstudent" "Data Science" site:join.com
+"Werkstudent" "Data Analyst" site:join.com
+"Werkstudent" "Machine Learning" site:join.com
+"Werkstudent" "AI" site:join.com
+"Working Student" "Data" site:join.com
+"Werkstudent" "Data Science" site:jobs.personio.de
+"Werkstudent" "Data Analyst" site:jobs.personio.de
+"Werkstudent" "Machine Learning" site:jobs.personio.de
+"Werkstudent" "KI" site:jobs.personio.de
+"Working Student" "Data" site:jobs.personio.de
+"Working Student" "Data Science" site:boards.greenhouse.io
+"Working Student" "Machine Learning" site:boards.greenhouse.io
+"Working Student" "Data Analyst" site:boards.greenhouse.io
+"Werkstudent" "Data" site:boards.greenhouse.io
+"Working Student" "Data" site:jobs.lever.co
+"Working Student" "Machine Learning" site:jobs.lever.co
+"Werkstudent" "Data" site:jobs.smartrecruiters.com
+"Working Student" "Data" site:jobs.smartrecruiters.com
+"Werkstudent" "Data" site:softgarden.io
+"Werkstudent" "Data" site:myworkdayjobs.com
+"Working Student" "Data Science" site:myworkdayjobs.com
+"Werkstudent" "Data" site:recruitee.com
+"Werkstudent" "Data" site:jobs.ashbyhq.com
+"Working Student" "AI" site:jobs.ashbyhq.com
+"Werkstudent" "Data Science" München
+"Werkstudent" "Data Science" Berlin
+"Werkstudent" "Data Science" Hamburg
+"Werkstudent" "Data Science" Frankfurt
+"Werkstudent" "Data Science" Köln
+"Werkstudent" "Data Science" Stuttgart
+"Werkstudent" "Data Science" Düsseldorf
+"Werkstudent" "Data Science" Karlsruhe
+"Werkstudent" "Data Analyst" München
+"Werkstudent" "Data Analyst" Berlin
+"Werkstudent" "Data Analyst" Hamburg
+"Werkstudent" "Machine Learning" München
+"Werkstudent" "Machine Learning" Berlin
+"Werkstudent" "KI" Remote
+"Werkstudent" "Data" "100% remote"
+"Werkstudent (m/w/d)" "Data Science"
+"Werkstudent (m/w/d)" "Data Analytics"
+"Werkstudent (m/w/d)" "Machine Learning"
+"Werkstudent (m/w/d)" "Künstliche Intelligenz"
+"Werkstudent (m/w/d)" "Business Intelligence"
+"Werkstudent (m/w/d)" "Data Engineering"
+"Werkstudent (w/m/d)" "Data"
+"Werkstudent" "Generative AI"
+"Werkstudent" "GenAI"
+"Werkstudent" "LLM"
+"Werkstudent" "Large Language Models"
+"Werkstudent" "NLP" OR "Natural Language Processing"
+"Werkstudent" "Computer Vision"
+"Werkstudent" "Deep Learning"
+"Werkstudent" "MLOps"
+"Werkstudent" "Data Engineer"
+"Werkstudent" "Analytics Engineer"
+"Werkstudent" "Power BI"
+"Werkstudent" "Tableau"
+"Werkstudent" "SQL" "Python" "Data"
+"Werkstudent" "Reporting" "Datenanalyse"
+"Werkstudent" "Datenanalyse"
+"Werkstudent" "Statistik" "Python"
+"Werkstudent" "Prompt Engineering"
+"Werkstudent" "AI Engineer"
+"Werkstudent" "KI-Anwendungen"
+"Werkstudent" "Data Science" intitle:Werkstudent
+"Data Analyst" intitle:Werkstudent
+"Machine Learning" intitle:Werkstudent
+"Künstliche Intelligenz" intitle:Werkstudent
+"Studentische Hilfskraft" "Machine Learning"
+"Studentische Hilfskraft" "Data Science"
+"HiWi" "Machine Learning"
+"HiWi" "Data Science"
+"Abschlussarbeit" "Machine Learning" Werkstudent
+"Praktikum" "Data Science" Werkstudent
+"Werkstudent" "Data Science" Fraunhofer
+"Werkstudent" "Data Science" Bosch
+"Werkstudent" "Data Science" Siemens
+"Werkstudent" "Data Science" SAP
+"Werkstudent" "Data Analytics" Allianz
+"Werkstudent" "Data" "Deutsche Telekom"
