@@ -12,6 +12,7 @@ import { log, setSecrets } from './lib/log.js';
 import { parseRobots, robotsAllows, crawlDelay } from './lib/robots.js';
 import { buildPac, cleanDomain, isNeverProxied, activeProxy } from './lib/pac.js';
 import { buildCompanyList, looksLikeCareerPage, titleOf } from './lib/careers.js';
+import { buildApplyList } from './lib/apply.js';
 
 // ---------- small helpers ----------
 
@@ -28,6 +29,7 @@ function serial(fn) {
 const SESSION_DEFAULT = {
   running: false, tabId: null, dorkId: null, page: 0, currentCaptured: false,
   captcha: false, lastCount: 0, lastSearchAt: 0, finished: false, enrichRunning: false,
+  careersRunning: false, applyRunning: false,
 };
 async function getSession() {
   const o = await chrome.storage.local.get('session');
@@ -615,7 +617,8 @@ async function stopEnrich() {
   const settings = await getSettings();
   await setSession({ enrichRunning: false });
   await chrome.alarms.clear('enrich');
-  if (settings.proxy.autoConnectWithVisits && !(await getSession()).careersRunning) {
+  const ses = await getSession();
+  if (settings.proxy.autoConnectWithVisits && !ses.careersRunning && !ses.applyRunning) {
     const st = await chrome.storage.local.get('proxyState');
     if (st.proxyState && st.proxyState.connected) await disconnectProxy();
   }
@@ -776,7 +779,192 @@ async function stopCareers() {
   await setSession({ careersRunning: false });
   await chrome.alarms.clear('careers');
   const settings = await getSettings();
-  if (settings.proxy.autoConnectWithVisits && !(await getSession()).enrichRunning) {
+  const ses = await getSession();
+  if (settings.proxy.autoConnectWithVisits && !ses.enrichRunning && !ses.applyRunning) {
+    const st = await chrome.storage.local.get('proxyState');
+    if (st.proxyState && st.proxyState.connected) await disconnectProxy();
+  }
+  notifyUI();
+  return {};
+}
+
+// ---------- "Apply now" links for the job pages in the results ----------
+// Same rules as page visits: site permission, robots.txt, the delay between
+// requests to one site, pauses after 401/403/429/503, the daily limit.
+
+// One polite page request. -> { ok, text, finalUrl } | { skip } | { later, note } | { denied } | { noPermission }
+async function politeFetch(url, cfg) {
+  let u;
+  try { u = new URL(url); } catch { return { skip: 'Invalid address' }; }
+  if (!/^https?:$/.test(u.protocol)) return { skip: 'Not a web page' };
+  if (!(await hasOriginPermission(u.origin))) return { noPermission: true };
+  try { await ensureProxyRoute(u.href); } catch (e) { await log('error', 'Proxy route update failed: ' + e.message); }
+  const dom = await domainRecord(u.host);
+  const robots = await loadRobots(dom, u.origin, cfg.timeoutSec);
+  if (!robots) {
+    dom.pausedUntil = Date.now() + 15 * 60e3;
+    await db.put('domains', dom);
+    return { later: 15 * 60e3, note: 'robots.txt not reachable, trying later' };
+  }
+  if (!robotsAllows(robots, u.href)) { await db.put('domains', dom); return { skip: 'robots.txt disallows this page' }; }
+  dom.lastFetchAt = Date.now();
+  dom.fetches = (dom.fetches || 0) + 1;
+  await db.put('domains', dom);
+  await bump('fetches');
+  try { await countProxiedVisit(u.hostname); } catch (e) { await log('error', 'Proxy switch failed: ' + e.message); }
+  try { await ensureProxyRoute(u.href); } catch (e) { await log('error', 'Proxy route update failed: ' + e.message); }
+  let resp;
+  try {
+    ({ resp } = await timedFetch(u.href, { timeoutSec: cfg.timeoutSec }));
+  } catch (e) {
+    return { skip: e.name === 'AbortError' ? 'Timed out' : 'Network error' };
+  }
+  if ([401, 403, 429, 503].includes(resp.status)) {
+    const ra = Number(resp.headers.get('retry-after'));
+    const pause = Number.isFinite(ra) && ra > 0 ? ra * 1000 : Math.min(24 * 3600e3, 10 * 60e3 * 2 ** (dom.blocks || 0));
+    dom.blocks = (dom.blocks || 0) + 1;
+    dom.pausedUntil = Date.now() + pause;
+    await db.put('domains', dom);
+    if (resp.status === 401 || resp.status === 403) return { denied: `HTTP ${resp.status}: the website refused access` };
+    return { later: pause, note: `HTTP ${resp.status}: trying later` };
+  }
+  const ctype = resp.headers.get('content-type') || '';
+  if (!resp.ok || !/text\/html|application\/xhtml/i.test(ctype)) {
+    try { await resp.body.cancel(); } catch { /* ignore */ }
+    return { skip: resp.ok ? 'Not an HTML page' : `HTTP ${resp.status}` };
+  }
+  const { text } = await readLimited(resp, Math.min(cfg.maxBytes, 3 * 1024 * 1024));
+  return { ok: true, text, finalUrl: resp.url || u.href };
+}
+
+async function applyRefresh() {
+  const [results, existing] = await Promise.all([db.getAll('results'), db.getAll('applies')]);
+  const list = buildApplyList(results, existing);
+  const known = new Set(existing.map((a) => a.key));
+  const fresh = list.filter((a) => !known.has(a.key));
+  await db.withTx(['applies'], 'readwrite', async (tx) => {
+    const st = tx.objectStore('applies');
+    for (const a of fresh) st.put(a);
+  });
+  notifyUI();
+  return { links: list.length, added: fresh.length };
+}
+
+const applyNextUrl = (a) => (a.status === 'to_check' ? a.url : (a.queue || [])[0]);
+
+async function applyStep(a, settings) {
+  const save = async (patch) => { Object.assign(a, patch, { checkedAt: Date.now() }); await db.put('applies', a); };
+  const limit = Math.max(1, Math.min(20, Number(settings.apply && settings.apply.deepPages) || 6));
+  const first = a.status === 'to_check';
+  const url = applyNextUrl(a);
+  if (!url) return save({ status: 'manual', queue: [], error: 'No apply button found. Open the page and add the apply link yourself.' });
+  const nextDeep = async (note, more = []) => {
+    const visited = [...(a.visited || []), url];
+    const seen = new Set([a.url, ...visited, ...(a.queue || [])]);
+    let queue = (a.queue || []).slice(first ? 0 : 1);
+    for (const c of more) if (!seen.has(c) && visited.length + queue.length < limit) { queue.push(c); seen.add(c); }
+    if (!queue.length) {
+      return save({ status: 'manual', queue: [], visited, error: (first ? 'No apply button on the page' : `No apply button on the job page or ${visited.length - 1} linked page(s)`) + (note ? ` (${note})` : '') + '. Open it and add the apply link yourself.' });
+    }
+    return save({ status: 'deep', queue, visited, tries: 0, error: note || '' });
+  };
+  const r = await politeFetch(url, settings.enrich);
+  if (r.noPermission) return save({ status: 'no_permission', error: 'Page visits are not allowed (click "Allow page visits").' });
+  if (r.later) {
+    const tries = (a.tries || 0) + 1;
+    if (tries > (settings.enrich.maxRetries || 3)) return first ? save({ status: 'failed', tries, error: r.note.replace(', trying later', '') + ' (gave up after several tries)' }) : nextDeep(r.note);
+    return save({ tries, nextAt: Date.now() + Math.max(r.later, backoffMs(tries)), error: r.note });
+  }
+  if (r.denied) return first ? save({ status: 'denied', error: r.denied }) : nextDeep(r.denied);
+  if (r.skip) return first ? save({ status: 'failed', error: r.skip }) : nextDeep(r.skip);
+  await ensureOffscreen();
+  const scan = await chrome.runtime.sendMessage({ target: 'offscreen', cmd: 'applyScan', html: r.text, url: r.finalUrl, limit });
+  if (!scan || !scan.ok) return first ? save({ status: 'failed', error: (scan && scan.error) || 'Page could not be read' }) : nextDeep('page could not be read');
+  if (scan.apply) {
+    return save({
+      status: 'found', applyUrl: scan.apply.url, applyType: scan.apply.type, applyText: scan.apply.text, foundOn: r.finalUrl,
+      via: first ? 'on the job page' : 'deep search', queue: [], visited: [...(a.visited || []), url], error: '',
+    });
+  }
+  return nextDeep('', scan.candidates || []);
+}
+
+let applyBusy = false;
+async function applyTick() {
+  if (applyBusy) return;
+  applyBusy = true;
+  try {
+    const deadline = Date.now() + 25000;
+    while (Date.now() < deadline) {
+      if (!(await getSession()).applyRunning) break;
+      const settings = await getSettings();
+      if ((await counters()).fetches >= settings.enrich.dailyFetchLimit) {
+        await log('warn', `Daily page-visit limit reached (${settings.enrich.dailyFetchLimit}). Apply-link search stopped.`);
+        await stopApply();
+        break;
+      }
+      const now = Date.now();
+      const open = (await db.getAll('applies', 'status', 'to_check')).concat(await db.getAll('applies', 'status', 'deep'));
+      const todo = open.filter((a) => (a.nextAt || 0) <= now);
+      if (!todo.length) {
+        if (!open.length) {
+          await log('info', 'Apply-link search finished: every job link has been checked.');
+          await stopApply();
+          break;
+        }
+        await sleep(1000);
+        continue;
+      }
+      todo.sort((x, y) => (x.checkedAt || 0) - (y.checkedAt || 0)); // least recently checked first: every link gets its turn
+      const batch = [];
+      const hosts = new Set();
+      for (const a of todo) {
+        let host;
+        try { host = new URL(applyNextUrl(a)).host; } catch { batch.push(a); continue; }
+        if (hosts.has(host)) continue;
+        const dom = await domainRecord(host);
+        if (dom.pausedUntil > now) continue;
+        if (dom.lastFetchAt + Math.max(settings.enrich.perDomainDelaySec, crawlDelay(dom.robots)) * 1000 > now) continue;
+        hosts.add(host);
+        batch.push(a);
+        if (batch.length >= settings.enrich.concurrency) break;
+      }
+      if (!batch.length) { await sleep(1000); continue; }
+      await Promise.all(batch.map((a) => applyStep(a, settings).catch((e) => log('error', `Apply-link check failed for ${a.url}: ${e.message}`))));
+      notifyUI();
+    }
+  } finally {
+    applyBusy = false;
+  }
+}
+
+async function startApply() {
+  await applyRefresh();
+  for (const a of await db.getAll('applies', 'status', 'no_permission')) { a.status = a.queue && a.queue.length ? 'deep' : 'to_check'; await db.put('applies', a); }
+  const todo = (await db.count('applies', 'status', 'to_check')) + (await db.count('applies', 'status', 'deep'));
+  if (!todo) {
+    const msg = 'No job links left to check. Run more searches, or use "Search again" in the Manual section.';
+    await log('info', msg);
+    return { error: msg };
+  }
+  await setSession({ applyRunning: true });
+  await chrome.alarms.create('apply', { periodInMinutes: 0.5 });
+  const settings = await getSettings();
+  if (settings.proxy.enabled && settings.proxy.autoConnectWithVisits) {
+    try { await connectProxy(); } catch (e) { await log('error', 'Proxy auto-connect failed: ' + e.message); }
+  }
+  await log('info', `Apply-link search started (${todo} job links).`);
+  applyTick();
+  notifyUI();
+  return {};
+}
+
+async function stopApply() {
+  await setSession({ applyRunning: false });
+  await chrome.alarms.clear('apply');
+  const settings = await getSettings();
+  const s = await getSession();
+  if (settings.proxy.autoConnectWithVisits && !s.enrichRunning && !s.careersRunning) {
     const st = await chrome.storage.local.get('proxyState');
     if (st.proxyState && st.proxyState.connected) await disconnectProxy();
   }
@@ -822,6 +1010,8 @@ async function visitHosts() {
   for (const r of await db.scanIndex('results', 'enrich', 'none', 5000)) add(r.url);
   for (const r of await db.scanIndex('results', 'enrich', 'retry', 5000)) add(r.url);
   for (const c of await db.getAll('companies', 'status', 'to_check')) add(c.origin);
+  for (const a of await db.getAll('applies', 'status', 'to_check')) add(a.url);
+  for (const a of await db.getAll('applies', 'status', 'deep')) (a.queue || []).forEach(add);
   return hosts;
 }
 // Called before each visit: adds the site to the proxy routes when needed.
@@ -967,6 +1157,8 @@ chrome.runtime.onStartup.addListener(async () => {
   await setSession({ running: false, tabId: null });
   if (s.running) await log('info', 'Chrome restarted. The queue is saved; press Start or Next to continue where you stopped.');
   if (s.enrichRunning) enrichTick();
+  if (s.careersRunning) careersTick();
+  if (s.applyRunning) applyTick();
   await setupSchedule();
 });
 
@@ -992,6 +1184,7 @@ chrome.commands.onCommand.addListener((command) => {
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'enrich') enrichTick();
   if (alarm.name === 'careers') careersTick();
+  if (alarm.name === 'apply') applyTick();
   if (alarm.name === 'prune') prune();
   if (alarm.name === 'proxyRotate') serial(rotateProxy).catch((e) => log('error', 'Proxy switch failed: ' + e.message));
   if (alarm.name === 'schedule') {
@@ -1018,6 +1211,10 @@ const HANDLERS = {
   careersStart: () => startCareers(),
   careersStop: () => stopCareers(),
   careersTick: () => careersTick().then(() => ({})),
+  applyRefresh: () => applyRefresh(),
+  applyStart: () => startApply(),
+  applyStop: () => stopApply(),
+  applyTick: () => applyTick().then(() => ({})),
   testExtract: (m) => testExtract(m.url),
   proxyConnect: () => connectProxy(),
   proxyDisconnect: () => disconnectProxy(),

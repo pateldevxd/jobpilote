@@ -71,3 +71,9 @@ a.ext { color: var(--accent); text-decoration: none; } a.ext:hover { text-decora
 
 pre.diag { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; font-size: 12px; line-height: 1.45; max-height: 520px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin-top: 10px; }
 td.details { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #64748b; max-width: 420px; word-break: break-word; }
+.badge.deep { background: #dbeafe; color: #1e40af; }
+.badge.manual { background: #fef3c7; color: #92400e; }
+.tabs { display: inline-flex; border: 1px solid #d1d5db; border-radius: 8px; overflow: hidden; }
+.tabs button { border: 0; border-radius: 0; margin: 0; background: #fff; }
+.tabs button.active { background: #2563eb; color: #fff; }
+.nowrap, #apRows button { white-space: nowrap; }

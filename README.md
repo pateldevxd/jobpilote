@@ -79,6 +79,15 @@ The **Companies** page lists every company found in your results and finds its c
 
 **Export (Excel CSV)** gives company, career page, status, how it was found, website and example ads.
 
+## Apply links ("Apply now" buttons)
+
+The **Apply links** page finds the way to apply for every job link in your results (job portals are left out, because their button goes through the portal):
+1. **On the job page:** an "Apply now" / "Jetzt bewerben" / "Zur Bewerbung" button or link, a link into a career system (Personio, Greenhouse, Lever, Workday, softgarden, …), an embedded career system, a form with a CV upload, or an application email (bewerbung@…, jobs@…). "Apply on LinkedIn/Indeed" and unsolicited-application links do not count.
+2. **Manual, searched by DorkPilot:** links without a button go to the **Manual** tab, where DorkPilot follows the most promising links on the same site (job details, "Stellenangebote", career-system links) and looks again: up to 6 extra pages per link.
+3. **Manual, for you:** what is still not found waits in Manual with the reason. Open the page, paste the apply link (or `mailto:` address) and click **Save**, or click **Search again** later.
+
+Visits follow the page-visit rules (site permission, robots.txt, delay per site, backoff after refusals, daily limit). Pages that build their content with JavaScript can look empty to DorkPilot and end up in Manual. **Export (Excel CSV)** gives company, job, job page, apply link, type, button text and status.
+
 ## Exports
 
 Every result gets a **Company** (shown on the Results page and in exports). It comes from the job ad's own data after a page visit, from the company part of a career-system address (join.com/companies/…, …jobs.personio.de, boards.greenhouse.io/…, jobs.lever.co/…, Ashby, SmartRecruiters, Workday, softgarden, Recruitee, Workable, Teamtailor), or from a company career site (jobs.siemens.com, …/careers). Job-board pages get none. The **Companies** export gives one row per company with the number of ads, titles and links. For company-focused searching, use `examples/thesis-company-career-sites-dorks.txt`.

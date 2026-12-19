@@ -9,6 +9,7 @@ import { ENGINE_IDS, engineLabel, getEngine } from './lib/engines.js';
 import { toCsv, toJson, toTxt, flattenResult, columnsFor, companySummary, COMPANY_COLUMNS } from './lib/export.js';
 import { resolveCompany } from './lib/company.js';
 import { careerSearchQuery, sourceType, isDirectApply, excludePortals, SOURCE_LABELS } from './lib/careers.js';
+import { APPLY_TYPES } from './lib/apply.js';
 import { cleanDomain, validateProxyConfig, parseProxyList } from './lib/pac.js';
 import { isHttpUrl } from './lib/url.js';
 import { log, setSecrets } from './lib/log.js';
@@ -672,6 +673,128 @@ $('btnCoExport').onclick = async () => {
 $('coSearch').oninput = () => { coPage = 0; renderCompanies(); };
 $('coStatus').onchange = () => { coPage = 0; renderCompanies(); };
 
+// ---------- apply links ----------
+
+const AP_STATUS_LABEL = { found: 'found', to_check: 'to check', deep: 'searching', manual: 'for you', denied: 'denied', no_permission: 'no permission', failed: 'failed' };
+const AP_MANUAL = ['deep', 'manual', 'denied', 'failed', 'no_permission'];
+let apTab = 'found';
+let apPage = 0;
+
+const applyLink = (a) => {
+  if (!a.applyUrl) return h('span', { class: 'muted' }, '—');
+  if (a.applyUrl.startsWith('mailto:')) return h('a', { class: 'ext', href: a.applyUrl }, a.applyUrl.slice(7));
+  return link(a.applyUrl, a.applyText && a.applyText.length <= 60 ? a.applyText : a.applyUrl);
+};
+
+async function renderApply() {
+  const all = await db.getAll('applies');
+  const n = (st) => all.filter((a) => a.status === st).length;
+  const s = (await storage('session')) || {};
+  setChildren($('apCards'),
+    stat('Job links', all.length), stat('Apply link found', n('found'), 'ok'),
+    stat(s.applyRunning ? 'To check (running)' : 'To check', n('to_check')),
+    stat('Manual: DorkPilot searching', n('deep')),
+    stat('Manual: for you', n('manual'), n('manual') ? 'warn' : ''),
+    stat('Refused / failed', n('denied') + n('failed') + n('no_permission')));
+  $('btnApStart').disabled = !!s.applyRunning;
+  $('btnApStop').disabled = !s.applyRunning;
+  $('apPerm').textContent = (await chrome.permissions.contains({ origins: ['https://*/*'] })) ? 'Page visits allowed.' : 'Needed before DorkPilot can open job pages.';
+  for (const b of $('apTabs').querySelectorAll('button')) b.classList.toggle('active', b.dataset.tab === apTab);
+  const q = $('apSearch').value.trim().toLowerCase();
+  const inTab = (a) => apTab === 'all' || (apTab === 'found' ? a.status === 'found' : AP_MANUAL.includes(a.status));
+  const order = (a) => ['manual', 'deep', 'failed', 'denied', 'no_permission', 'to_check', 'found'].indexOf(a.status);
+  const list = all.filter((a) => inTab(a) && (!q || [a.company, a.title, a.url, a.applyUrl, a.domain].join(' ').toLowerCase().includes(q)))
+    .sort((x, y) => order(x) - order(y) || (x.company || '').localeCompare(y.company || '') || x.url.localeCompare(y.url));
+  const per = 100;
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  apPage = Math.min(apPage, pages - 1);
+  const job = (a) => h('td', {}, h('b', {}, a.company || a.domain || '—'), h('div', { class: 'sub' }, link(a.url, a.title || a.url)));
+  if (apTab === 'manual') {
+    setChildren($('apHead'), h('tr', {}, h('th', {}, 'Company / job page'), h('th', {}, 'Status'), h('th', {}, 'What DorkPilot tried'), h('th', {}, 'Your apply link')));
+    setChildren($('apRows'), list.slice(apPage * per, apPage * per + per).map((a) => {
+      const input = h('input', { type: 'url', placeholder: 'Paste the apply link (or mailto:…)', class: 'grow' });
+      return h('tr', { 'data-key': a.key },
+        job(a),
+        h('td', { class: 'nowrap' }, h('span', { class: 'badge ' + a.status }, AP_STATUS_LABEL[a.status] || a.status)),
+        h('td', { class: 'small' }, a.error || '', a.status === 'deep' ? h('div', { class: 'sub' }, `${(a.queue || []).length} page(s) left to look at`) : null),
+        h('td', {}, h('div', { class: 'row' }, input,
+          h('button', { onclick: () => saveManualApply(a.key, input.value) }, 'Save'),
+          h('button', { onclick: () => recheckApply(a.key) }, 'Search again'))));
+    }));
+  } else {
+    setChildren($('apHead'), h('tr', {}, h('th', {}, 'Company / job page'), h('th', {}, 'Apply link'), h('th', {}, 'Type'), h('th', {}, 'Found via / note')));
+    setChildren($('apRows'), list.slice(apPage * per, apPage * per + per).map((a) => h('tr', { 'data-key': a.key },
+      job(a),
+      h('td', {}, a.status === 'found' ? applyLink(a) : h('span', { class: 'badge ' + a.status }, AP_STATUS_LABEL[a.status] || a.status)),
+      h('td', {}, a.applyType ? h('span', { class: 'badge found' }, APPLY_TYPES[a.applyType] || a.applyType) : ''),
+      h('td', { class: 'small' }, [a.via, a.foundOn && a.foundOn !== a.url ? 'on ' + a.foundOn : '', a.status !== 'found' ? a.error : ''].filter(Boolean).join(' · ')))));
+  }
+  setChildren($('apPager'), h('span', {}, `${list.length} job links · page ${apPage + 1}/${pages}`),
+    h('button', { onclick: () => { apPage = Math.max(0, apPage - 1); renderApply(); } }, '‹'),
+    h('button', { onclick: () => { apPage = Math.min(pages - 1, apPage + 1); renderApply(); } }, '›'));
+}
+
+async function saveManualApply(key, value) {
+  const v = String(value || '').trim();
+  const ok = /^mailto:[^@\s]+@[^@\s]+$/i.test(v) || isHttpUrl(v);
+  if (!ok) { toast('Paste a full address starting with https:// (or mailto:).'); return false; }
+  const a = await db.get('applies', key);
+  if (!a) return false;
+  Object.assign(a, { status: 'found', applyUrl: v, applyType: 'manual', applyText: '', via: 'added by you', foundOn: a.url, queue: [], error: '' });
+  await db.put('applies', a);
+  toast('Apply link saved.');
+  renderApply();
+  return true;
+}
+
+async function recheckApply(key) {
+  const a = await db.get('applies', key);
+  if (!a) return;
+  Object.assign(a, { status: 'to_check', queue: [], visited: [], nextAt: 0, tries: 0, error: '' });
+  await db.put('applies', a);
+  const s = (await storage('session')) || {};
+  if (!s.applyRunning) await send('applyStart');
+  toast('Searching this link again.');
+  renderApply();
+}
+
+async function exportApply(format = 'excel') {
+  const rows = (await db.getAll('applies')).sort((x, y) => (x.company || '').localeCompare(y.company || '')).map((a) => ({
+    company: a.company || '', job: a.title || '', jobPage: a.url, applyUrl: a.applyUrl || '', type: a.applyType ? (APPLY_TYPES[a.applyType] || a.applyType) : '',
+    buttonText: a.applyText || '', status: AP_STATUS_LABEL[a.status] || a.status, via: a.via || '', note: a.status === 'found' ? '' : (a.error || ''),
+  }));
+  const cols = [['company', 'Company'], ['job', 'Job'], ['jobPage', 'Job page'], ['applyUrl', 'Apply link'], ['type', 'Type'], ['buttonText', 'Button text'], ['status', 'Status'], ['via', 'Found via'], ['note', 'Note']];
+  const content = format === 'json' ? toJson(rows) : toCsv(rows, cols, { excel: format === 'excel' });
+  return { content, name: 'dorkpilot-apply-links', rows: rows.length };
+}
+
+$('apTabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) { apTab = b.dataset.tab; apPage = 0; renderApply(); } });
+$('apSearch').oninput = () => { apPage = 0; renderApply(); };
+$('btnApRefresh').onclick = async () => { const r = await send('applyRefresh'); if (!r.error) toast(`${r.links} job links in the list (${r.added} new).`); renderApply(); };
+$('btnApStart').onclick = async () => { await send('applyStart'); renderApply(); };
+$('btnApStop').onclick = async () => { await send('applyStop'); renderApply(); };
+$('btnApAllow').onclick = () => {
+  chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] }).then((ok) => { toast(ok ? 'Page visits allowed.' : 'Permission not granted.'); renderApply(); });
+};
+async function clearApply() {
+  await send('applyStop');
+  await db.clear('applies');
+  await log('info', 'Apply-link list cleared.');
+  apPage = 0;
+  await renderApply();
+}
+$('btnApClear').onclick = async () => {
+  if (!confirm('Clear the apply-link list, including links you added by hand? Your search results are kept; "Update list from results" builds the list again.')) return;
+  await clearApply();
+  toast('Apply-link list cleared.');
+};
+$('btnApExport').onclick = async () => {
+  const { content, name, rows } = await exportApply('excel');
+  const a = h('a', { href: URL.createObjectURL(new Blob([content], { type: 'text/csv' })), download: `${name}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv` });
+  a.click();
+  toast(`${rows} job links exported.`);
+};
+
 async function renderLogs() {
   const level = $('logLevel').value;
   let list = (await db.getAll('logs')).reverse();
@@ -801,14 +924,14 @@ $('btnSaveSettings').onclick = () => {
 };
 $('btnClearResults').onclick = async () => {
   if (!confirm('Delete all results and visited-page data? This cannot be undone.')) return;
-  await db.clear('results'); await db.clear('domains'); await db.clear('companies');
+  await db.clear('results'); await db.clear('domains'); await db.clear('companies'); await db.clear('applies');
   await log('info', 'All results deleted by you.');
   render(true);
 };
 $('btnResetAll').onclick = async () => {
   if (!confirm('Delete everything: queue, results, history, logs and settings (including proxy credentials)? This cannot be undone.')) return;
-  await send('stop'); await send('enrichStop'); await send('proxyDisconnect');
-  for (const s of ['dorks', 'attempts', 'imports', 'results', 'domains', 'companies', 'logs']) await db.clear(s);
+  await send('stop'); await send('enrichStop'); await send('careersStop'); await send('applyStop'); await send('proxyDisconnect');
+  for (const s of ['dorks', 'attempts', 'imports', 'results', 'domains', 'companies', 'applies', 'logs']) await db.clear(s);
   await chrome.storage.local.clear();
   await send('settingsChanged');
   toast('Everything deleted.');
@@ -826,6 +949,7 @@ async function render(force) {
     else if (currentPage === 'queue') await renderQueue();
     else if (currentPage === 'results') await renderResults(force === true);
     else if (currentPage === 'companies') { if (force === true) await send('companiesRefresh'); await renderCompanies(); }
+    else if (currentPage === 'apply') { if (force === true) await send('applyRefresh'); await renderApply(); }
     else if (force === true) {
       if (currentPage === 'extraction') await renderExtraction();
       if (currentPage === 'proxy') await renderProxy();
@@ -835,7 +959,7 @@ async function render(force) {
     if (currentPage === 'proxy' && force !== true) await renderProxyStatus();
     if (currentPage !== 'overview') {
       const s = (await storage('session')) || {};
-      $('sideStatus').textContent = (s.running ? `Searching · dork #${s.dorkId || '—'}` : 'Search paused') + (s.enrichRunning ? ' · visiting pages' : '') + (s.careersRunning ? ' · finding career pages' : '');
+      $('sideStatus').textContent = (s.running ? `Searching · dork #${s.dorkId || '—'}` : 'Search paused') + (s.enrichRunning ? ' · visiting pages' : '') + (s.careersRunning ? ' · finding career pages' : '') + (s.applyRunning ? ' · finding apply buttons' : '');
     }
   } catch (e) {
     console.error(e);
@@ -852,7 +976,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.event === 'changed') { clearTimeout(pendingRender); pendingRender = setTimeout(render, 300); }
   return false;
 });
-setInterval(() => { if (!document.hidden && ['overview', 'queue', 'logs', 'companies'].includes(currentPage)) render(); }, 3000);
+setInterval(() => { if (!document.hidden && ['overview', 'queue', 'logs', 'companies', 'apply'].includes(currentPage)) render(); }, 3000);
 
 if (new URLSearchParams(location.search).has('scheduled')) {
   $('banner').textContent = 'Scheduled session: press Start (or Next) to continue the queue.';
@@ -860,7 +984,7 @@ if (new URLSearchParams(location.search).has('scheduled')) {
 }
 
 // Hooks for the automated end-to-end test.
-window.__dp = { previewImport, commitImport, exportData, render, send, show, queueCareerSearches, exportCompanies, clearCompanies, db };
+window.__dp = { previewImport, commitImport, exportData, render, send, show, queueCareerSearches, exportCompanies, clearCompanies, exportApply, saveManualApply, recheckApply, clearApply, db };
 
 getSettings().then((s) => setSecrets([s.proxy.password, s.proxy.username, ...(s.proxy.list || []).flatMap((e) => [e.password, e.username])])).catch(() => {});
 render(true);
