@@ -68,6 +68,17 @@ const site = http.createServer((req, res) => {
       : '<!doctype html><html><head><base href="/unternehmen/"><title>ACME Robotics</title></head><body><nav><a href="/produkte">Produkte</a><a href="https://www.linkedin.com/company/acme">Jobs on LinkedIn</a><a href="karriere">Karriere</a></nav></body></html>');
   }
   if (u.pathname === '/karriere' && onLocalhost) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<!doctype html><html><head><title>Karriere | Beta Systems</title></head><body>Offene Stellen</body></html>'); }
+  if (u.pathname.startsWith('/bewerben-test/')) {
+    const pages = {
+      '/bewerben-test/direkt': '<h1>Werkstudent Vertrieb</h1><a href="/impressum">Impressum</a><a class="btn" href="/bewerben-test/formular?job=7">Jetzt bewerben</a>',
+      '/bewerben-test/liste': '<h1>Werkstudent Robotik</h1><p>Mehr zu dieser Stelle:</p><a href="/datenschutz">Datenschutz</a><a href="/bewerben-test/stelle/werkstudent-robotik-123">Werkstudent Robotik (m/w/d) – Details</a>',
+      '/bewerben-test/stelle/werkstudent-robotik-123': '<h1>Werkstudent Robotik (m/w/d)</h1><a href="https://www.linkedin.com/jobs/view/1">Apply on LinkedIn</a><a href="https://acme.jobs.personio.de/job/9?display=de">Apply now</a>',
+      '/bewerben-test/nichts': '<h1>Werkstudent Marketing</h1><p>Schick uns deine Unterlagen.</p><a href="/produkte">Produkte</a>',
+    };
+    if (!pages[u.pathname]) { res.writeHead(404); return res.end('not found'); }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(`<!doctype html><html lang="de"><head><title>Test</title></head><body>${pages[u.pathname]}</body></html>`);
+  }
   if (u.pathname === '/limited') { limitedCalls++; res.writeHead(429, { 'retry-after': '1' }); return res.end('slow down'); }
   if (u.pathname === '/file.pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4'); }
   res.writeHead(404); res.end('not found');
@@ -407,6 +418,30 @@ async function main() {
     assert.equal(one.raw, '"Werkstudent" DevOps zzportal');
     assert.equal(pd.find((d) => d.raw.startsWith('site:')).query, 'site:jobs.example.de Werkstudent zzportal');
   });
+
+  console.log('Apply links');
+  const addJob = (pathName, title) => evalIn(`window.__dp.db.put('results', { urlNorm: '${B}${pathName}', url: '${B}${pathName}', title: '${title}', snippet: '', domain: '127.0.0.1:${site.address().port}', dorkIds: [1], seenCount: 1, enrich: 'done', capturedAt: Date.now(), extracted: { job_source: 'json-ld', job_company: 'Apply Test GmbH' } })`);
+  await addJob('/bewerben-test/direkt', 'Werkstudent Vertrieb');
+  await addJob('/bewerben-test/liste', 'Werkstudent Robotik');
+  await addJob('/bewerben-test/nichts', 'Werkstudent Marketing');
+  const apRef = await cmd('applyRefresh');
+  let aps = await db('applies');
+  const ap = (p) => aps.find((x) => x.key === B + p) || {};
+  check('Apply list built from results, job portals left out', () => { assert.ok(apRef.links >= 3); assert.equal(ap('/bewerben-test/direkt').status, 'to_check'); assert.ok(!aps.some((x) => /indeed\.com/.test(x.url))); });
+  await cmd('applyStart');
+  await waitFor(async () => { await cmd('applyTick'); aps = await db('applies'); return ['/bewerben-test/direkt', '/bewerben-test/liste', '/bewerben-test/nichts'].every((p) => ['found', 'manual'].includes(ap(p).status)); }, 90000, 'apply links of the three test pages').catch(async (e) => { console.log(JSON.stringify((await db('applies')).map((x) => [x.url, x.status, x.error, x.nextAt, x.queue])), JSON.stringify(await evalIn("chrome.storage.local.get('session')")), JSON.stringify((await db('logs')).slice(-6))); throw e; });
+  await cmd('applyStop');
+  check('"Jetzt bewerben" button found on the job page', () => { const x = ap('/bewerben-test/direkt'); assert.equal(x.status, 'found'); assert.equal(x.applyUrl, `${B}/bewerben-test/formular?job=7`); assert.equal(x.applyType, 'button'); assert.equal(x.via, 'on the job page'); });
+  check('Manual deep search follows the job link and finds the career-system button (LinkedIn ignored)', () => { const x = ap('/bewerben-test/liste'); assert.equal(x.status, 'found'); assert.equal(x.applyUrl, 'https://acme.jobs.personio.de/job/9?display=de'); assert.equal(x.applyType, 'career_system'); assert.equal(x.via, 'deep search'); assert.equal(x.foundOn, `${B}/bewerben-test/stelle/werkstudent-robotik-123`); assert.equal(hits['/datenschutz'] || 0, 0); });
+  check('Nothing found: the link waits in Manual for you', () => { const x = ap('/bewerben-test/nichts'); assert.equal(x.status, 'manual'); assert.ok(/add the apply link yourself/.test(x.error)); });
+  const apSaved = await evalIn(`window.__dp.saveManualApply('${B}/bewerben-test/nichts', 'mailto:jobs@apply-test.de')`);
+  aps = await db('applies');
+  check('An apply link you paste in Manual is saved as found', () => { assert.equal(apSaved, true); assert.equal(ap('/bewerben-test/nichts').status, 'found'); assert.equal(ap('/bewerben-test/nichts').applyType, 'manual'); });
+  await evalIn(`document.querySelector('#nav a[data-page=apply]').click()`);
+  await waitFor(async () => (await evalIn('document.getElementById("apRows").textContent')).includes('Apply Test GmbH'), 10000, 'apply page');
+  const apText = await evalIn('document.getElementById("apRows").textContent');
+  const apExp = await evalIn("window.__dp.exportApply('excel')");
+  check('Apply links page and export show the apply links', () => { assert.ok(apText.includes('Jetzt bewerben')); assert.ok(apExp.content.startsWith('\uFEFFCompany;Job;Job page;Apply link;')); assert.ok(apExp.content.includes('https://acme.jobs.personio.de/job/9?display=de')); assert.ok(apExp.content.includes('jobs@apply-test.de')); });
 
   const logs = await db('logs');
   check('Logs contain no proxy password', () => assert.ok(!JSON.stringify(logs).includes('dppass')));

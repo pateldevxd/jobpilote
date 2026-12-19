@@ -14,6 +14,7 @@
     <a data-page="queue">Queue</a>
     <a data-page="results">Results</a>
     <a data-page="companies">Companies</a>
+    <a data-page="apply">Apply links</a>
     <a data-page="extraction">Page visits</a>
     <a data-page="proxy">Proxy</a>
     <a data-page="logs">Logs</a>
@@ -189,6 +190,37 @@
         <tbody id="coRows"></tbody>
       </table>
       <div id="coPager" class="row small"></div>
+    </div>
+  </section>
+
+  <section id="page-apply" class="page hidden">
+    <header class="page-head">
+      <h1>Apply links</h1>
+      <div class="actions">
+        <button id="btnApRefresh">Update list from results</button>
+        <button id="btnApStart" class="primary">Find apply buttons</button>
+        <button id="btnApStop">Stop</button>
+        <button id="btnApExport">Export (Excel CSV)</button>
+        <button id="btnApClear">Clear list</button>
+      </div>
+    </header>
+    <p class="muted small">For every job link in your results (job portals left out), DorkPilot opens the page and looks for the way to apply: an "Apply now" / "Jetzt bewerben" button, a link into a career system (Personio, Greenhouse, Workday, …), an embedded career system, a form with CV upload, or an application email. Links without one go to <b>Manual</b>, where DorkPilot searches by itself: it follows the most promising links on the same site (job details, "Stellenangebote", career-system links), a few pages per link, and looks again. What is still not found waits for you in Manual: open the page and paste the apply link. Visits follow the page-visit rules: robots.txt, the delay per site and the daily limit. Pages that build their content with JavaScript may look empty to DorkPilot and end up in Manual.</p>
+    <div class="row"><button id="btnApAllow">Allow page visits</button><span id="apPerm" class="muted small"></span></div>
+    <div class="grid" id="apCards"></div>
+    <div class="card">
+      <div class="row wrap">
+        <div class="tabs" id="apTabs">
+          <button data-tab="found" class="active">Found</button>
+          <button data-tab="manual">Manual</button>
+          <button data-tab="all">All</button>
+        </div>
+        <input id="apSearch" type="search" placeholder="Search company, job or address" class="grow">
+      </div>
+      <table class="tbl">
+        <thead id="apHead"></thead>
+        <tbody id="apRows"></tbody>
+      </table>
+      <div id="apPager" class="row small"></div>
     </div>
   </section>
 

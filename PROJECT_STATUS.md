@@ -1,12 +1,13 @@
 # Project status: v1.0.0 (2026-12-14)
 
 ## Tested
-- Unit tests (`npm test`): 25 of 25 passing. They cover TXT import (BOM, CRLF/CR, empty lines, duplicates, 10,000 lines, too-long lines), operator flags, URL normalisation and redirect unwrapping, robots.txt, CSV and Excel CSV escaping, secret redaction, PAC routing and injection safety, the Next decision, company names from 24 real career-site and job-board addresses, and the career-page finder (career page from result addresses, picking the career link from homepage links, company list merging).
-- End-to-end (`npm run e2e`): 57 of 57 checks passing. It runs real Chrome (headless, temporary profile) with a local test site and an authenticated local test proxy, and covers:
+- Unit tests (`npm test`): 28 of 28 passing. They cover TXT import (BOM, CRLF/CR, empty lines, duplicates, 10,000 lines, too-long lines), operator flags, URL normalisation and redirect unwrapping, robots.txt, CSV and Excel CSV escaping, secret redaction, PAC routing and injection safety, the Next decision, company names from 24 real career-site and job-board addresses, the career-page finder (career page from result addresses, picking the career link from homepage links, company list merging), and the apply-link finder (buttons in German and English, career-system links, forms with CV upload, application emails, embedded career systems, LinkedIn and unsolicited-application links ignored, deep-search link choice).
+- End-to-end (`npm run e2e`): 63 of 63 checks passing. It runs real Chrome (headless, temporary profile) with a local test site and an authenticated local test proxy, and covers:
   - import, the queue with 2 pages per dork, and a Chrome restart in the middle of the queue with correct resume
   - result deduplication across dorks
   - page visits: JSON-LD job preset, custom rule, keywords, robots.txt, 404, 429 backoff and retry cap, non-HTML pages, scripts never executed
   - companies & career pages: list built from results (JOIN address gives the career page directly), the career link found on a homepage with a <base> tag (LinkedIn link ignored), /karriere tried when the homepage has no link, job-board companies never visited, "Search for the rest" queues one search per company, and that search's result becomes the career page; Companies page and export
+  - apply links: list built from results without job portals, "Jetzt bewerben" found on the job page, Manual deep search follows the job-detail link and finds the career-system button (LinkedIn button ignored, legal pages never visited), nothing found waits in Manual, an apply link pasted in Manual is saved, Apply links page and export; a page that keeps answering 429 no longer blocks the other links on its site
   - direct apply: source label per result, Results filter by source, direct-apply export without job portals, import option that adds -site: exclusions for job portals (the file line stays unchanged)
   - every export scope, including the Companies export and the Company column filled from the job ad
   - retry failed

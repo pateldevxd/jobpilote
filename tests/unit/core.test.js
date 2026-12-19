@@ -313,3 +313,71 @@ test('source type for direct apply, portal exclusions on import', async () => {
   assert.equal(excludePortals('site:jobs.bosch.de Werkstudent'), 'site:jobs.bosch.de Werkstudent');
   assert.equal(excludePortals('"site: tips" Werkstudent').includes('-site:indeed.com'), true);
 });
+
+// ---- "Apply now" finder ----
+test('apply: buttons, career systems, forms, email and embedded systems found', async () => {
+  const { findApply } = await import('../../lib/apply.js');
+  const base = 'https://www.acme.de/karriere/werkstudent-robotik';
+  const a = (href, text) => ({ href, text });
+  // German button link on the company site
+  let r = findApply({ anchors: [a('/impressum', 'Impressum'), a('/karriere/bewerbung?job=12', 'Jetzt bewerben')] }, base);
+  assert.equal(r.url, 'https://www.acme.de/karriere/bewerbung?job=12');
+  assert.equal(r.type, 'button');
+  // English button into a career system
+  r = findApply({ anchors: [a('https://acme.jobs.personio.de/job/123?display=de#apply', 'Apply now')] }, base);
+  assert.equal(r.type, 'career_system');
+  assert.ok(r.url.startsWith('https://acme.jobs.personio.de/job/123'));
+  // "Apply on LinkedIn" is not a direct application; unsolicited applications rank below a real one
+  r = findApply({ anchors: [a('https://www.linkedin.com/jobs/view/1', 'Apply now'), a('/initiativbewerbung', 'Initiativbewerbung')] }, base);
+  assert.equal(r, null);
+  // Form with a file upload
+  r = findApply({ forms: [{ action: '/upload', hasFile: true }] }, base);
+  assert.equal(r.type, 'form');
+  assert.equal(r.url, base);
+  // Application email
+  r = findApply({ anchors: [a('mailto:bewerbung@acme.de?subject=Werkstudent', 'bewerbung@acme.de')] }, base);
+  assert.equal(r.type, 'email');
+  assert.equal(r.url, 'mailto:bewerbung@acme.de');
+  assert.equal(findApply({ anchors: [a('mailto:info@acme.de', 'info@acme.de')] }, base), null);
+  // Embedded career system and a JavaScript button
+  r = findApply({ iframes: ['https://acme.softgarden.io/job/55'] }, base);
+  assert.equal(r.type, 'embedded');
+  r = findApply({ buttons: [{ text: 'Bewerbung starten' }] }, base);
+  assert.equal(r.type, 'button');
+  assert.equal(r.url, base);
+  // Nothing that looks like applying
+  assert.equal(findApply({ anchors: [a('/ueber-uns', 'Über uns'), a('/kontakt', 'Kontakt')] }, base), null);
+});
+
+test('apply: deep-search links stay on the site, job details first, portals and legal pages skipped', async () => {
+  const { deepCandidates } = await import('../../lib/apply.js');
+  const base = 'https://www.acme.de/karriere';
+  const list = deepCandidates([
+    { href: '/datenschutz', text: 'Datenschutz' },
+    { href: 'https://www.stepstone.de/job/1', text: 'Werkstudent (m/w/d) bei StepStone' },
+    { href: 'https://www.other-company.de/jobs/1', text: 'Werkstudent (m/w/d)' },
+    { href: '/karriere/stellenangebote', text: 'Alle Stellenangebote' },
+    { href: '/karriere/jobs/werkstudent-robotik-123', text: 'Werkstudent Robotik (m/w/d)' },
+    { href: 'https://acme.jobs.personio.de/', text: 'Unsere Jobs' },
+    { href: '/produkte', text: 'Produkte' },
+  ], base, 6);
+  assert.equal(list[0], 'https://www.acme.de/karriere/jobs/werkstudent-robotik-123');
+  assert.ok(list.includes('https://acme.jobs.personio.de/'));
+  assert.ok(list.includes('https://www.acme.de/karriere/stellenangebote'));
+  assert.ok(!list.some((u) => /stepstone|other-company|datenschutz|produkte/.test(u)));
+});
+
+test('apply list: job portals left out, progress kept', async () => {
+  const { buildApplyList } = await import('../../lib/apply.js');
+  const results = [
+    { url: 'https://www.acme.de/karriere/job-1', urlNorm: 'https://www.acme.de/karriere/job-1', domain: 'acme.de', title: 'Werkstudent' },
+    { url: 'https://de.indeed.com/viewjob?jk=1', urlNorm: 'https://de.indeed.com/viewjob?jk=1', domain: 'de.indeed.com', title: 'Werkstudent' },
+  ];
+  const first = buildApplyList(results, []);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].status, 'to_check');
+  first[0].status = 'found';
+  const again = buildApplyList(results, first);
+  assert.equal(again.length, 1);
+  assert.equal(again[0].status, 'found');
+});
