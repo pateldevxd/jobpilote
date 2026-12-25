@@ -30,7 +30,7 @@ BOX = "<!doctype html><body style='margin:0;background:#ddd'><button style='widt
 
 STEP1 = "<!doctype html><html lang=en><form action=/auto><label>Email * <input type=email name=e required></label><button>Continue</button><button type=button>Continue with Google</button></form>"
 AUTO = """<!doctype html><html lang=en><meta name=viewport content="width=device-width"><body style="margin:0"><form id=f action="/sent" method=post><label>Full name * <input name=n required></label><br>
-<label>Why us? * <input id=why name=why required></label><br><label><input type=checkbox id=terms name=terms required> I accept the privacy policy</label><br><label><input type=checkbox id=age required> I am over 18 *</label><br>
+<label>Why us? * <input id=why name=why required></label><br><label><input type=checkbox id=terms name=terms required> I accept the privacy policy</label><br><label><input type=checkbox id=later required> I permit you to process the personal data of this application, as well as all data that will be provided in the future.</label><br><label><input type=checkbox id=age required> I am over 18 *</label><br>
 <label><input type=checkbox id=news name=news> Newsletter and privacy</label>
 <div class=h-captcha style="position:absolute;left:20px;top:300px;width:200px;height:60px"><iframe src="http://localhost:%d/box" style="width:200px;height:60px;border:0"></iframe><textarea name=h-captcha-response id=tok style="display:none"></textarea></div>
 <button style="position:absolute;left:20px;top:400px" onclick="window.clicks=(window.clicks||0)+1">Submit application</button></form><script>onmessage=(e)=>{tok.value=e.data}</script>"""
@@ -141,7 +141,7 @@ def automatic():
     me = {"values": {**ME["values"], "auto_send": "yes"}, "extra": []}
     v = live.start({**APP, "send_url": APP["send_url"].replace("/job", "/step1")}, lambda: me, lambda n: (n + ".pdf", b"%PDF"), https_only=False, on_sent=lambda: marked.append(1))
     wait(lambda: v.turn == "answers", "unknown required question stops it")
-    assert v.ev("location.pathname") == "/auto" and v.ev("[terms.checked, news.checked]") == [True, False], "privacy box only"
+    assert v.ev("location.pathname") == "/auto" and v.ev("[terms.checked, later.checked, news.checked]") == [True, True, False], "privacy box only"
     assert "I am over 18 *" in v.describe()["need"] + v.ev(live.STEP + "(true)")["need"]
     time.sleep(3)
     assert not SENT and not v.ev("window.clicks || 0")

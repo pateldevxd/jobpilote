@@ -39,7 +39,7 @@ const label = (e) => ([...(e.labels || [])].map((l) => l.textContent).join(' ') 
 const need = [];
 for (const e of document.querySelectorAll('input[type=checkbox]')) {
   const t = label(e); if (e.checked || e.disabled || !(e.required || e.getAttribute('aria-required') === 'true' || /[*✱]/.test(t)) || !(seen(e) || [...(e.labels || [])].some(seen))) continue;
-  const privacy = /datenschutz|privacy|data protection|personal data|personenbezogen|gdpr|dsgvo/i.test(t) && !/newsletter|talent|marketing|future|künftig|other (jobs|positions|roles)|weitere stellen/i.test(t);
+  const privacy = /datenschutz|privacy|data protection|personal data|personenbezogen|gdpr|dsgvo/i.test(t) && !/newsletter|talent|marketing|future|künftig|other (jobs|positions|roles)|weitere stellen/i.test(t.replace(/(all )?data (that|which) (will be|is|are) provided in the future/i, '')); // data you send them later, not later jobs
   if (TICK && privacy) e.click(); if (!e.checked) need.push(t.slice(0, 60)); }
 // The page's own rules, as a second check besides the filler's.
 for (const e of document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]),select,textarea')) if (e.willValidate && !e.checkValidity() && (seen(e) || [...(e.labels || [])].some(seen)) && !e.closest('footer')) need.push(label(e).replace(/[*✱]/g, '').trim().slice(0, 60));
