@@ -19,12 +19,12 @@ SENT = []
 JOB = "<!doctype html><html lang=en><meta name=viewport content='width=device-width'><h1>Job</h1><a href='/form' target=_blank>Apply now</a>"
 FORM = """<!doctype html><html lang=en><meta name=viewport content="width=device-width"><body style="margin:0;font:16px sans-serif">
 <form id=f action="/sent" method=post><label>Full name * <input name=n required></label><br><label>Email <input type=email name=e></label><br>
-<label>CV <input type=file name=cv></label><br><label>Why us? * <input id=why name=why required></label>
+<div><label for=u0>Resume/CV</label><div><input type=file id=u1 name=cv><label for=u1>Browse on your Device</label></div></div><br><label>Why us? * <input id=why name=why required></label>
 <iframe id=cap src="http://localhost:%d/box" class=h-captcha style="position:absolute;left:20px;top:200px;width:200px;height:60px;border:0"></iframe>
 <label style="position:absolute;left:20px;top:280px"><input type=checkbox id=ok required style="width:30px;height:30px"> I agree</label>
 <input type=range id=r value=0 min=0 max=100 style="position:absolute;left:20px;top:340px;width:200px;margin:0">
 <button style="position:absolute;left:20px;top:400px;width:200px;height:50px">Send</button></form><div style="position:absolute;top:1500px">end</div>
-<script>onmessage=(e)=>{window.solved=e.data};f.onsubmit=()=>window.solved==='yes'</script>"""
+<script>onmessage=(e)=>{window.solved=e.data};f.onsubmit=()=>window.solved==='yes'</script><div id=ck style="position:fixed;inset:0;background:#fff">Cookies <button onclick="window.all=1">Allow all</button><button onclick="ck.remove()">Deny</button></div>"""
 BOX = "<!doctype html><body style='margin:0;background:#ddd'><button style='width:200px;height:60px' onclick=\"parent.postMessage('yes','*');this.textContent='ok'\">I am human</button>"
 
 
@@ -76,6 +76,7 @@ def main():
     now = v.describe()
     assert now["captcha"] and now["need"] == ["Why us?"], now
     assert v.ev("[f.n.value, f.e.value, f.cv.files[0].name, ok.checked, window.solved || '', typeof chrome.runtime, typeof jobpilotAsk]") == ["Ada Test", "a@example.de", "cv.pdf", False, "", "undefined", "undefined"]
+    wait(lambda: v.ev("!document.getElementById('ck') && !window.all"), "cookie banner refused")
     assert v.shot()[:2] == b"\xff\xd8"
     x, y = v.ev("(() => { const r = why.getBoundingClientRect(); return [r.x + 20, r.y + r.height / 2]; })()")
     v.do({"do": "tap", "x": x, "y": y})

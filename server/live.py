@@ -62,6 +62,9 @@ return { need, captcha, fields: location.pathname + '|' + fields.map((e) => e.na
 SPOT = """((want) => { const e = [...document.querySelectorAll('button,input[type=submit]')].find((x) => (x.value || x.textContent).replace(/\\s+/g, ' ').trim() === want && !x.disabled && x.getClientRects().length && !x.closest('footer'));
 if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); return top && (e === top || e.contains(top)) ? [x, y] : null; })"""
 COUNTDOWN = 5
+# Cookie banners lie over forms. Only the refusing button is pressed.
+COOKIES = """(() => { const e = [...document.querySelectorAll('button,a[role=button],[role=button]')].find((e) => /^(deny|deny all|decline|decline all|reject|reject all|reject all cookies|refuse|only necessary|necessary only|essential only|only essential( cookies)?|use necessary cookies only|ablehnen|alle ablehnen|alles ablehnen|nur (notwendige|erforderliche|essenzielle|essentielle)( cookies)?( akzeptieren| erlauben)?)$/i.test(e.textContent.trim()) && e.getClientRects().length);
+if (!e) return false; e.click(); return true; })()"""
 
 
 class Chrome:
@@ -197,6 +200,7 @@ class Live:
                 raise ValueError("The form page did not load: " + r["errorText"])
             for _ in range(2):  # job page -> form; some forwarders need one more step
                 time.sleep(4)
+                self.ev(COOKIES)
                 if not self.ev(OPEN_FORM):
                     break
             time.sleep(2)
@@ -212,6 +216,7 @@ class Live:
         while not self.chrome.closed and not self.sent:
             time.sleep(1)
             try:
+                self.ev(COOKIES)
                 s = self.ev(f"{STEP}({json.dumps(self.auto)})")
             except ValueError:
                 last = None  # between two pages

@@ -4,7 +4,6 @@ A CAPTCHA is never solved here: the form stays open and waits for you. A form th
 you is put aside with the reason. No form is tried again by itself after "send" was pressed on it.
 """
 import re
-import sys
 import threading
 import time
 
@@ -18,6 +17,15 @@ AGAIN_HOURS = 6  # a missed CAPTCHA is offered again after this
 STUCK_SECONDS = 40
 FIELDS = {"ml": 0, "data": 0, "software": 1, "security": 2}  # your order: first ML and data, then programming, then security
 OTHER_WORK = re.compile(r"marketing|content|growth|\bsales\b|vertrieb|recruiting|\bhr\b|social media|buchhaltung|founder|design", re.I)
+
+
+
+def say(*words):
+    """No personal details here: only numbers, states and reasons."""
+    line = " ".join(str(w) for w in words)
+    print("AUTOPILOT", line, flush=True)
+    with open(store.DATA / "autopilot.log", "a", encoding="utf-8") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line + "\n")
 
 
 def is_on():
@@ -47,7 +55,7 @@ def put_aside(db, app_id, why, again=False):
     store.set_meta(db, "autopilot", s)
     with db:
         db.execute("UPDATE applications SET note=? WHERE id=? AND status='approved'", (why, app_id))
-    print("AUTOPILOT", app_id, "put aside:", why, flush=True)
+    say(app_id, "put aside:", why)
 
 
 def next_app(db, now=None):
@@ -82,7 +90,7 @@ def work_on(db, app_id, open_form, sleep=time.sleep, clock=time.time):
             s = state(db)
             s["sent"] += 1
             store.set_meta(db, "autopilot", s)
-            print("AUTOPILOT", app_id, "sent", flush=True)
+            say(app_id, "sent")
             sleep(6)  # the phone shows "sent"
             return live.stop(v)
         now = clock()
@@ -93,7 +101,7 @@ def work_on(db, app_id, open_form, sleep=time.sleep, clock=time.time):
             return live.stop(v)
         if v.turn != turn:
             turn, since = v.turn, now
-            print("AUTOPILOT", app_id, turn, flush=True)
+            say(app_id, turn)
         waited = now - since
         if watched or v.state != "ready":
             continue
@@ -128,7 +136,7 @@ def loop(open_form):
             finally:
                 db.close()
         except Exception as e:
-            print("AUTOPILOT", type(e).__name__, e, file=sys.stderr, flush=True)
+            say("problem", type(e).__name__, e)
             time.sleep(60)
 
 
