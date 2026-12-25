@@ -48,9 +48,7 @@ const frames = [...document.querySelectorAll('iframe')].filter((e) => /recaptcha
 const puzzle = frames.some((e) => /bframe|frame=challenge/.test(e.src));
 const boxes = [...document.querySelectorAll('.g-recaptcha,.h-captcha,.cf-turnstile')].filter(big);
 const tokens = [...document.querySelectorAll('[name=g-recaptcha-response],[name=h-captcha-response],[name=cf-turnstile-response]')];
-// Cloudflare hides its frame; only the empty answer field beside it can be seen.
-const cloudflare = tokens.some((e) => e.name === 'cf-turnstile-response' && !e.value && e.parentElement && big(e.parentElement));
-const captcha = puzzle || cloudflare || ((frames.length || boxes.length) && !tokens.some((e) => e.value)) ? 'todo' : '';
+const captcha = puzzle || ((frames.length || boxes.length) && !tokens.some((e) => e.value)) ? 'todo' : '';
 const fields = [...document.querySelectorAll('input:not([type=hidden]),select,textarea,[role=radio]:not(input)')].filter((e) => (seen(e) || (e.type === 'file' && e.parentElement && seen(e.parentElement))) && !e.closest('footer') && !/captcha|turnstile/.test(e.name));
 const buttons = [...document.querySelectorAll('button,input[type=submit]')].filter((e) => seen(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && !e.closest('footer'));
 const text = (e) => (e.value || e.textContent).replace(/\\s+/g, ' ').trim();
@@ -88,6 +86,7 @@ const i = input(); i.files = d.files; i.dispatchEvent(new Event('input', { bubbl
 for (let n = 0; n < 28 && input(); n++) await wait(300); return input() ? 'stuck' : 'done'; })"""
 JOIN_STEPS = {"cv": "cv", "coverLetter": "letter"}
 JOIN_NEXT = """(() => { const b = [...document.querySelectorAll('button')].find((e) => /^(weiter|continue|next)$/i.test(e.textContent.trim()) && !e.disabled); if (!b) return false; b.click(); return true; })()"""
+CLOUDFLARE = "https://challenges.cloudflare.com/"
 COUNTDOWN = 5
 PUZZLE_LIFE = 110  # seconds; a CAPTCHA closes by itself after about 2 minutes, solved or not
 # Cookie banners lie over forms. Only the refusing button is pressed.
@@ -277,6 +276,27 @@ class Live:
         for kind in ("mousePressed", "mouseReleased"):
             self.chrome.send("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}, self.page)
 
+    def hidden_captcha(self):
+        """Cloudflare puts its box where scripts of the page cannot see it. The browser itself knows. -> True when it is on the screen"""
+        try:
+            if not any(t["url"].startswith(CLOUDFLARE) for t in self.chrome.send("Target.getTargets", {"filter": [{}]})["targetInfos"]):
+                return False
+            nodes = [self.chrome.send("DOM.getDocument", {"depth": -1, "pierce": True}, self.page)["root"]]
+            while nodes:
+                n = nodes.pop()
+                nodes += n.get("children", []) + n.get("shadowRoots", []) + ([n["contentDocument"]] if "contentDocument" in n else [])
+                a = n.get("attributes", [])
+                if n["nodeName"] == "IFRAME" and dict(zip(a[::2], a[1::2])).get("src", "").startswith(CLOUDFLARE):
+                    try:
+                        box = self.chrome.send("DOM.getBoxModel", {"backendNodeId": n["backendNodeId"]}, self.page)["model"]
+                    except ValueError:
+                        continue  # not shown
+                    if box["width"] > 60 and box["height"] > 30:
+                        return True
+        except ValueError:
+            pass
+        return False
+
     def finish(self):
         """After filling in: waits for you where you are needed, presses the button when nothing is left. Runs until the form is sent."""
         pressed, had_form, last, still, go = {}, False, None, 0, 0  # pressed: page with these fields -> when, button
@@ -291,6 +311,8 @@ class Live:
             except ValueError:
                 last = None  # between two pages
                 continue
+            if not s["captcha"] and not s["solved"] and self.hidden_captcha():
+                s["captcha"] = "todo"
             need = list(dict.fromkeys(self.need + s["need"])) if s["count"] else []
             self.open_questions = need
             now = (s["fields"], need, s["captcha"], s["button"], self.filled)
