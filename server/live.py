@@ -86,9 +86,6 @@ if (!input()) { const m = document.querySelector('button[id^="menu:"][id$=":trig
 const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(file.pdf), (c) => c.charCodeAt(0))], file.name, { type: 'application/pdf' }));
 const i = input(); i.files = d.files; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }));
 for (let n = 0; n < 28 && input(); n++) await wait(300); return input() ? 'stuck' : 'done'; })"""
-# JOIN takes the phone number from your old profile there. -> middle of the line when it is not yours
-JOIN_PHONE = """((want) => { if (!location.pathname.endsWith('/apply/review')) return null; const e = [...document.querySelectorAll('p')].find((e) => /^\\+\\d[\\d ]{6,}$/.test(e.textContent.trim()));
-if (!e || e.textContent.replace(/\\D/g, '') === want) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.x + 20, r.y + r.height / 2]; })"""
 JOIN_STEPS = {"cv": "cv", "coverLetter": "letter"}
 JOIN_NEXT = """(() => { const b = [...document.querySelectorAll('button')].find((e) => /^(weiter|continue|next)$/i.test(e.textContent.trim()) && !e.disabled); if (!b) return false; b.click(); return true; })()"""
 COUNTDOWN = 5
@@ -280,23 +277,6 @@ class Live:
         for kind in ("mousePressed", "mouseReleased"):
             self.chrome.send("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}, self.page)
 
-    def join_phone(self):
-        """Corrects the phone number on JOIN's last page, once."""
-        want = re.sub(r"\D", "", self.me()["values"].get("phone", ""))
-        if not self.join_done or "phone" in self.join_done or not want:
-            return
-        spot = self.ev(f"{JOIN_PHONE}({json.dumps(want)})")
-        if not spot:
-            return
-        self.join_done["phone"] = want
-        self.click(*spot)
-        time.sleep(2.5)
-        if self.ev("(() => { const e = document.querySelector('input[type=tel]'); if (!e) return false; e.focus(); e.select(); return true; })()"):
-            self.chrome.send("Input.insertText", {"text": "+" + want}, self.page)
-            time.sleep(1)
-            self.ev(JOIN_NEXT)
-            time.sleep(2)
-
     def finish(self):
         """After filling in: waits for you where you are needed, presses the button when nothing is left. Runs until the form is sent."""
         pressed, had_form, last, still, go = {}, False, None, 0, 0  # pressed: page with these fields -> when, button
@@ -307,7 +287,6 @@ class Live:
                 self.ev(COOKIES)
                 if self.account() or self.join_file():
                     continue
-                self.join_phone()
                 s = self.ev(f"{STEP}({json.dumps(self.auto)})")
             except ValueError:
                 last = None  # between two pages

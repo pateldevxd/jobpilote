@@ -237,7 +237,7 @@ def join():
     v.ev("human()")
     wait(lambda: v.sent, "JOIN sent", 20)
     got = v.ev("window.log")
-    assert got == ["cv_new.pdf", "letter_new.pdf", "Ich habe eine befristete Arbeitserlaubnis", "Sofort", "Gut (B2)", "16", "+4917612345"], got
+    assert got == ["cv_new.pdf", "letter_new.pdf", "Ich habe eine befristete Arbeitserlaubnis", "Sofort", "Gut (B2)", "16", "+49017612345"], got
     live.stop()
     print("JOIN: all checks passed")
 
