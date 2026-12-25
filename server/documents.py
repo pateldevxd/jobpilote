@@ -82,7 +82,9 @@ def clean_title(title):
 
 
 def company(job):
-    """Some feeds give only a short name such as "BoschGroup" or "sixt"."""
+    """Company feeds give only a short name such as "BoschGroup" or "sixt"; Arbeitnow gives the real one."""
+    if job["source"] == "arbeitnow":
+        return job["company"]
     name = re.sub(r"(?<=[a-z])(?=Group$)", " ", job["company"])
     return name.capitalize() if name.islower() and "." not in name else name
 
