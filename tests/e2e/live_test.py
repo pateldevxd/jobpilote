@@ -48,7 +48,7 @@ const up=()=>{E('<h1>Laden Sie Ihren CV hoch</h1><input type=file onchange="cons
 const Q=[['Welche Arbeitserlaubnis haben Sie in diesem Land (Deutschland)?','Ich habe eine uneingeschränkte Arbeitserlaubnis|Ich bin Staatsbürger:in','Ich habe eine befristete Arbeitserlaubnis|bis zu ihrem Ablauf','Ich habe eine arbeitgebergebundene Arbeitserlaubnis|x','Ich benötige eine Arbeitserlaubnis|x'],['Ab wann können Sie anfangen?','Sofort','Innerhalb von 2 Wochen','Mehr als 3 Monate'],['Wie gut sprichst du Deutsch?','Muttersprache oder verhandlungssicher (C2)','Fließend (C1)','Gut (B2)','Grundkenntnisse (A1–B1)']];
 const ask=(i)=>{history.pushState(0,'','/apply/q'+i);if(i>=Q.length)return E('<h1>Wie hoch ist Ihr erwarteter Bruttostundenlohn in EUR?</h1><input name=salaryExpectationAmount placeholder="Bitte geben Sie einen Betrag ein"><button type=button onclick="log.push(f.salaryExpectationAmount.value);review()">Weiter</button>');
 if(i===0||!m.querySelector('[role=radio]'))E('<h1></h1><div id=o></div>');m.querySelector('h1').textContent=Q[i][0];o.replaceChildren(...Q[i].slice(1).map((t,n)=>{const d=o.children[n]||document.createElement('div');d.setAttribute('role','radio');d.setAttribute('aria-checked','false');d.innerHTML=t.split('|').map(x=>'<p>'+x+'</p>').join('');d.onclick=()=>{d.setAttribute('aria-checked','true');log.push(t.split('|')[0]);setTimeout(()=>ask(i+1),300)};return d}))};
-const review=()=>{history.pushState(0,'','/apply/review');E('<h1>Prüfen Sie Ihre Bewerbung</h1><p>'+window.cv+'</p><button type=button onclick="log.push(1);history.pushState(0,0,\\'/apply/success\\');E(\\'<h1>Vielen Dank</h1>\\')">Bestätigen & bewerben</button>')};cv('old.pdf');</script>"""
+const review=()=>{history.pushState(0,'','/apply/review');E('<h1>Prüfen Sie Ihre Bewerbung</h1><p>'+window.cv+'</p><p onclick="tel()">'+window.ph+'</p><button type=button onclick="box()">Bestätigen & bewerben</button>')};window.ph='+49017612345';const tel=()=>{history.pushState(0,'','/apply/personalInformation');E('<input type=tel value='+window.ph+'><button type=button onclick="window.ph=m.firstChild.value;review()">Weiter</button>')};const box=()=>{log.push(window.ph);menu.innerHTML='<div style="width:300px;height:65px;background:#ddd"><input type=hidden name=cf-turnstile-response></div>'};const human=()=>{menu.innerHTML='';history.pushState(0,'','/apply/success');E('<h1>Vielen Dank</h1>')};cv('old.pdf');</script>"""
 
 
 class Site(BaseHTTPRequestHandler):
@@ -230,11 +230,14 @@ def serve():
 
 def join():
     """JOIN: your old CV is replaced and the questions are answered, once each."""
-    me = {"values": {**ME["values"], "auto_send": "yes", "permit": "yes", "permit_kind": "I have a visa or residence permit", "german": "B2", "salary_hour": "16"}, "extra": []}
+    me = {"values": {**ME["values"], "auto_send": "yes", "permit": "yes", "permit_kind": "I have a visa or residence permit", "german": "B2", "salary_hour": "16", "phone": "+49 176 12345"}, "extra": []}
     v = live.start({**APP, "send_url": APP["send_url"].replace("/job", "/apply/cv")}, lambda: me, lambda n: (n + "_new.pdf", b"%PDF"), https_only=False)
-    wait(lambda: v.sent, "JOIN sent", 45)
+    wait(lambda: v.turn == "captcha", "Cloudflare box recognised", 60)
+    assert not v.sent
+    v.ev("human()")
+    wait(lambda: v.sent, "JOIN sent", 20)
     got = v.ev("window.log")
-    assert got == ["cv_new.pdf", "letter_new.pdf", "Ich habe eine befristete Arbeitserlaubnis", "Sofort", "Gut (B2)", "16", 1], got
+    assert got == ["cv_new.pdf", "letter_new.pdf", "Ich habe eine befristete Arbeitserlaubnis", "Sofort", "Gut (B2)", "16", "+4917612345"], got
     live.stop()
     print("JOIN: all checks passed")
 
