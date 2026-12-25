@@ -14,6 +14,7 @@ import { parseRobots, robotsAllows, crawlDelay } from './lib/robots.js';
 import { buildPac, cleanDomain, isNeverProxied, activeProxy } from './lib/pac.js';
 import { buildCompanyList, looksLikeCareerPage, titleOf } from './lib/careers.js';
 import { buildApplyList } from './lib/apply.js';
+import { fillPage, planFill, isFormHost, mayFill } from './lib/fill.js';
 
 // ---------- small helpers ----------
 
@@ -1147,6 +1148,59 @@ async function serverCall({ method = 'GET', path, body }) {
   return data;
 }
 
+// ---------- filling application forms ----------
+
+// Tabs opened with "Open and fill": { tabId: application id (0 = details only, no files) }
+const fillTabs = async () => (await chrome.storage.session.get('fillTabs')).fillTabs || {};
+const setFillTab = (tabId, id) => serial(async () => {
+  const tabs = await fillTabs();
+  if (id === null) delete tabs[tabId]; else tabs[tabId] = id;
+  await chrome.storage.session.set({ fillTabs: tabs });
+});
+
+async function fillOpen({ id, url }) {
+  if (!Number.isInteger(id) || !mayFill(url)) throw new Error('This application has no form address.');
+  const tab = await chrome.tabs.create({ url: 'about:blank' }); // known before its page can finish loading
+  await setFillTab(tab.id, id);
+  await chrome.tabs.update(tab.id, { url });
+  return {};
+}
+
+// Without access to a site this fails, until you click the DorkPilot icon there.
+async function fillTab(tabId) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: fillPage });
+    await chrome.action.setBadgeText({ tabId, text: '' });
+  } catch {
+    await chrome.action.setBadgeText({ tabId, text: 'FILL' }).catch(() => {});
+    await chrome.action.setTitle({ tabId, title: 'Fill this form with your information' }).catch(() => {});
+  }
+}
+
+// Asked by fillPage. Only the values for the fields it found leave this worker.
+async function fillPlan({ fields, lang }, sender) {
+  const id = (await fillTabs())[sender.tab.id];
+  if (id === undefined || !mayFill(sender.url) || !Array.isArray(fields)) throw new Error('This tab was not opened for filling.');
+  const me = await serverCall({ path: '/me' });
+  const app = id ? (await serverCall({ path: '/applications' })).applications.find((a) => a.id === id) : null;
+  const plan = planFill(fields.slice(0, 300), me, { lang: /^de/i.test(lang || '') ? 'de' : 'en', files: !!(app && app.lang), heard: app && app.source === 'arbeitnow' ? 'Arbeitnow' : '' });
+  for (const p of plan) if (p.files) p.files = await Promise.all(p.files.map(async (name) => ({ name: decodeURIComponent(app[name + '_url'].split('/').pop()), pdf: (await serverCall({ path: `/applications/file?id=${id}&name=${name}` })).pdf })));
+  return { plan };
+}
+
+// The icon or shortcut on a page: also gives access to that page for this visit.
+async function fillHere(tab, evenIfUnknown) {
+  const known = (await fillTabs())[tab.id] !== undefined;
+  if (!known && !evenIfUnknown) return openDashboard();
+  if (!known) await setFillTab(tab.id, 0);
+  return fillTab(tab.id);
+}
+
+chrome.tabs.onCreated.addListener(async (tab) => { // "Apply" often opens a new tab
+  const id = tab.openerTabId && (await fillTabs())[tab.openerTabId];
+  if (id) await setFillTab(tab.id, id);
+});
+
 // ---------- schedule & retention ----------
 
 async function setupSchedule() {
@@ -1188,13 +1242,15 @@ chrome.runtime.onStartup.addListener(async () => {
   await setupSchedule();
 });
 
-chrome.action.onClicked.addListener(() => openDashboard());
+chrome.action.onClicked.addListener((tab) => fillHere(tab, false).catch((e) => log('error', e.message)));
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (info.status === 'complete') fillTabs().then((t) => { if (t[tabId] !== undefined && (!tab.url || isFormHost(tab.url))) return fillTab(tabId); }).catch(() => {});
   if (info.status === 'complete') serial(() => captureTab(tabId, tab)).catch((e) => log('error', 'Capture error: ' + e.message));
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if ((await fillTabs())[tabId] !== undefined) await setFillTab(tabId, null);
   const s = await getSession();
   if (tabId === s.tabId) {
     await setSession({ tabId: null, running: false });
@@ -1203,7 +1259,8 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   }
 });
 
-chrome.commands.onCommand.addListener((command) => {
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === 'fill-form' && tab) fillHere(tab, true).catch((e) => log('error', e.message));
   if (command === 'next-dork') serial(cmdNext).catch((e) => log('error', e.message));
 });
 
@@ -1222,7 +1279,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-const PAGE_COMMANDS = new Set(['next', 'skip', 'pause']);
+const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan']);
 const HANDLERS = {
   start: () => serial(cmdStart),
   next: () => serial(cmdNext),
@@ -1243,6 +1300,8 @@ const HANDLERS = {
   applyTick: () => applyTick().then(() => ({})),
   testExtract: (m) => testExtract(m.url),
   server: (m) => serverCall(m),
+  fillOpen: (m) => fillOpen(m),
+  fillPlan: (m, sender) => fillPlan(m, sender),
   proxyConnect: () => connectProxy(),
   proxyDisconnect: () => disconnectProxy(),
   ping: async () => ({ pong: true }),
@@ -1264,7 +1323,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const handler = HANDLERS[msg.cmd];
   if (!handler || !(fromExtension || fromOverlay)) return false;
   Promise.resolve()
-    .then(() => handler(msg))
+    .then(() => handler(msg, sender))
     .then((r) => sendResponse(r || {}))
     .catch(async (e) => {
       await log('error', `${msg.cmd} failed: ${e.message}`);

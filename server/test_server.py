@@ -8,6 +8,7 @@ import urllib.request
 from pathlib import Path
 
 os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-test-")
+import answers  # noqa: E402
 import api  # noqa: E402
 import collect  # noqa: E402
 import documents as D  # noqa: E402
@@ -208,6 +209,25 @@ class PhoneApp(unittest.TestCase):
         self.assertEqual((code("/applications")[0], code("/f/1/../../token")[0]), (401, 401))
         self.assertEqual(api.file_name("Ada Test", "letter", "Büro & Söhne GmbH"), "Ada_Test_Cover_Letter_Buero_Soehne_GmbH.pdf")
         s.shutdown(); s.server_close(); db.close()
+
+
+class Answers(unittest.TestCase):
+    def test_save_and_check(self):
+        (store.DATA / "profile.json").write_text(json.dumps(PROFILE))
+        answers._path().unlink(missing_ok=True)
+        self.assertEqual((answers.load()["values"]["first_name"], answers.load()["values"]["linkedin"]), ("Ada", "https://linkedin.com/in/x"))
+        self.assertIn("Nationality", answers.describe()["missing"])
+        answers.save({"birth_date": "2000-02-01", "permit": "yes", "city": ""}, [{"question": "Why us? ", "answer": "Because"}, {"question": "", "answer": ""}])
+        answers.save({"zip": "89073"}, answers.load()["extra"])
+        me = answers.load()
+        self.assertEqual([me["values"][k] for k in ("birth_date", "permit", "city", "zip", "first_name")], ["2000-02-01", "yes", "", "89073", "Ada"])
+        self.assertEqual(answers.to_copy()["Why us?"], "Because")
+        self.assertEqual(answers._path().stat().st_mode & 0o777, 0o600)
+        for values, extra in (({"birth_date": "1.2.2000"}, []), ({"permit": "maybe"}, []), ({"other": "x"}, []), ({"city": 5}, []), (None, []), ({}, None), ({}, ["x"]), ({}, [{"question": "ab", "answer": "x"}])):
+            with self.assertRaises(ValueError):
+                answers.save(values, extra)
+        self.assertEqual(answers.load(), me)
+        answers._path().unlink()
 
 
 class Documents(unittest.TestCase):

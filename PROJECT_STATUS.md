@@ -54,3 +54,11 @@
 - Every fact and sentence comes from `profile.json` in `~/jobpilot-data` (source: `server/private/`, not in git). The program selects and orders them; there is no AI text. Each document must be exactly one page, otherwise it is marked as failed.
 - Approve, skip and "Mark as sent" are on the New jobs page and in the phone web app at the server address (`review.html`; PDFs open through links signed for one hour). **Nothing is sent automatically yet.**
 - Seen on one page per system: Ashby and Lever application pages load a CAPTCHA, so those will always need you. Arbeitnow forwards `<job page>/apply` to the company form: of 13 checked, 8 lead to JOIN (Turnstile), 3 to Recruitee (hCaptcha), 1 to Ashby (reCAPTCHA) and 1 only to the Recruitee home page. Bosch (SmartRecruiters) and Personio job pages showed no CAPTCHA; their application forms are not checked yet.
+
+## Filling in application forms
+
+- **My information** (New jobs page and phone app) is saved in `answers.json` on the job server. `server/answers.py` holds the list of fields; your own questions and answers can be added.
+- **Open and fill** opens the form of an approved application. `lib/fill.js` fills in what it knows, attaches CV and letter, and follows later steps for 15 minutes. It never overwrites your text, ticks a consent box, touches a CAPTCHA or presses send. Required questions it cannot answer get an orange frame.
+- It fills by itself on JOIN, Recruitee, Personio, Ashby, Lever, Greenhouse, SmartRecruiters and Arbeitnow after you allow these sites once. Elsewhere click the DorkPilot icon on the form, or press Alt+Shift+F.
+- Tested in the browser with a local test form, and offline with saved copies of three Recruitee forms, one Lever form and one Arbeitnow page. **Not tested on a live form**, and JOIN, Personio, Ashby, Greenhouse and SmartRecruiters forms are not tested at all. The permission question, icon click and shortcut cannot be driven in headless Chrome.
+- Custom drop-down lists that are not a normal `<select>` are left to you. The iPhone cannot fill forms: it has copy buttons.

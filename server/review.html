@@ -14,21 +14,22 @@ h2{font-size:18px;margin:0 0 2px;overflow-wrap:anywhere}h3{font-size:15px;margin
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 button,.btn{font:inherit;font-weight:500;min-height:46px;padding:10px 12px;border:0;border-radius:10px;background:var(--soft);color:inherit;text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
 .yes{background:var(--main);color:#fff}.wide{grid-column:1/-1}.plain{background:none;color:var(--dim)}
-input{font:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;margin:6px 0 10px;background:var(--card);color:inherit}
+input,select,textarea{font:inherit;width:100%;min-height:46px;padding:12px;border:1px solid var(--line);border-radius:10px;margin:6px 0 10px;background:var(--card);color:inherit}
 nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
-nav button{flex:1;max-width:220px;background:none;color:var(--dim)}nav button[aria-current=true]{background:var(--soft);color:inherit;font-weight:700}
+label{display:block;margin-top:8px}summary{padding:12px 0;font-weight:500}.need{border:2px solid #d97706}
+nav button{flex:1;font-size:15px;padding:8px 4px;max-width:220px;background:none;color:var(--dim)}nav button[aria-current=true]{background:var(--soft);color:inherit;font-weight:700}
 #msg{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;padding:12px 14px;border-radius:10px;background:#111827;color:#fff;text-align:center}
 </style></head><body><main>
 <h1 id="title">Jobpilot</h1><p id="hint" class="dim"></p>
 <form id="login" hidden><label>Token<input id="token" type="password" autocomplete="off" required></label><button class="yes" style="width:100%">Open</button></form>
 <div id="list"></div></main>
-<nav id="nav" hidden><button data-tab="check"></button><button data-tab="send"></button><button data-tab="done"></button></nav>
+<nav id="nav" hidden><button data-tab="check"></button><button data-tab="send"></button><button data-tab="done"></button><button data-tab="me"></button></nav>
 <div id="msg" role="status" hidden></div>
 <script>
 const $ = (id) => document.getElementById(id);
 // The home-screen icon keeps the address it was made from, so the key may come from "#key=..." (never sent to the server).
-let token = new URLSearchParams(location.hash.slice(1)).get('key') || localStorage.getItem('token') || '', apps = [], me = {}, tab = 'check', timer;
-const TABS = { check: ['Check', 'Read the CV and letter, then accept or skip.', ['ready', 'failed', 'queued']], send: ['Send', 'Do the steps from top to bottom. You press send on the company\u2019s form.', ['approved']], done: ['Done', 'Sent and skipped applications.', ['sent', 'skipped']] };
+let token = new URLSearchParams(location.hash.slice(1)).get('key') || localStorage.getItem('token') || '', apps = [], me = {}, info = null, tab = 'check', timer;
+const TABS = { check: ['Check', 'Read the CV and letter, then accept or skip.', ['ready', 'failed', 'queued']], send: ['Send', 'Do the steps from top to bottom. You press send on the company\u2019s form.', ['approved']], done: ['Done', 'Sent and skipped applications.', ['sent', 'skipped']], me: ['My info', 'The laptop extension fills application forms with this. Orange fields are still empty.', []] };
 function say(text) { $('msg').textContent = text; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('msg').hidden = true; }, 3500); }
 async function api(path, body) {
   let r, d;
@@ -53,19 +54,50 @@ function card(a) {
   if (a.status === 'approved') return el('article', {}, ...top,
     el('h3', { textContent: '1. Save both files' }), el('p', { className: 'dim', textContent: 'Open each one, tap Share, then \u201cSave to Files\u201d.' }), docs,
     el('h3', { textContent: '2. Open the form and apply' }), row(link(a.send_url, 'Open application form', 'yes wide')),
-    el('h3', { textContent: 'Tap to copy' }), row(...Object.entries(me).map(([k, v]) => copy(k, v))),
+    el('h3', { textContent: 'Tap to copy' }), ...copies(),
     el('h3', { textContent: '3. After you sent it' }), row(button('I sent it', decide(a, 'sent', 'Marked as sent. Good luck!'), 'yes'), button('Back to Check', decide(a, 'ready', 'Moved back.'))));
   return el('article', {}, ...top, row(el('p', { className: 'dim', textContent: a.status === 'sent' ? 'Sent' : 'Skipped' }), a.status === 'skipped' && a.lang && button('Undo', decide(a, 'ready', 'Moved back to Check.'))), docs);
 }
-function draw() {
+const MAIN = ['First name', 'Last name', 'Email', 'Phone', 'City', 'LinkedIn'];
+function copies() {
+  const rest = Object.entries(me).filter(([k]) => !MAIN.includes(k));
+  return [row(...MAIN.filter((k) => me[k]).map((k) => copy(k, me[k]))), rest.length && el('details', {}, el('summary', { textContent: `More answers (${rest.length})` }), row(...rest.map(([k, v]) => copy(k, v))))];
+}
+function extraRow(x = { question: '', answer: '' }) {
+  const box = el('div', { className: 'extra' }, el('label', {}, 'Question', el('input', { value: x.question, maxLength: 300, className: 'q' })), el('label', {}, 'Your answer', el('textarea', { value: x.answer, maxLength: 3000, rows: 3, className: 'a' })));
+  box.append(button('Remove', () => box.remove(), 'plain'));
+  return box;
+}
+function infoForm() {
+  const input = (f) => {
+    const v = info.values[f.key];
+    const e = f.kind === 'choice' ? el('select', {}, el('option', { value: '', textContent: 'Choose' }), ...f.options.map((o) => el('option', { value: o, textContent: o }))) : el('input', { type: ['date', 'month'].includes(f.kind) ? f.kind : 'text', inputMode: f.kind === 'number' ? 'decimal' : 'text', autocomplete: 'off' });
+    e.value = v; e.dataset.key = f.key;
+    e.className = !v && !f.optional ? 'need' : '';
+    return el('label', {}, f.label, e, f.hint && el('span', { className: 'dim', textContent: f.hint }));
+  };
+  const extra = el('div', {}, ...info.extra.map(extraRow));
+  const form = el('form', { id: 'info' }, ...[...new Set(info.fields.map((f) => f.group))].map((g) => el('article', {}, el('h2', { textContent: g }), ...info.fields.filter((f) => f.group === g).map(input))),
+    el('article', {}, el('h2', { textContent: 'Other questions' }), el('p', { className: 'dim', textContent: 'Copy the question from a form and write your answer. Next time it is filled in for you.' }), extra, button('Add a question', () => extra.append(extraRow()))),
+    el('button', { className: 'yes', textContent: 'Save', style: 'width:100%' }));
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const values = Object.fromEntries([...form.querySelectorAll('[data-key]')].map((i) => [i.dataset.key, i.value]));
+    const pairs = [...form.querySelectorAll('.extra')].map((x) => ({ question: x.querySelector('.q').value, answer: x.querySelector('.a').value }));
+    try { info = await api('/me', { values, extra: pairs }); await load(); draw(true); say(info.missing.length ? `Saved. ${info.missing.length} still empty.` : 'Saved. Everything is filled in.'); } catch (x) { say(x.message); }
+  };
+  return form;
+}
+function draw(fresh) {
   $('title').textContent = TABS[tab][0]; $('hint').textContent = TABS[tab][1];
-  for (const b of $('nav').children) { const t = TABS[b.dataset.tab]; b.textContent = `${t[0]} (${apps.filter((a) => t[2].includes(a.status)).length})`; b.setAttribute('aria-current', b.dataset.tab === tab); }
+  for (const b of $('nav').children) { const t = TABS[b.dataset.tab]; b.textContent = b.dataset.tab === 'me' ? t[0] : `${t[0]} (${apps.filter((a) => t[2].includes(a.status)).length})`; b.setAttribute('aria-current', b.dataset.tab === tab); }
+  if (tab === 'me') { if (info && (fresh === true || !$('info'))) $('list').replaceChildren(infoForm()); return; } // keeps what you are typing
   const list = apps.filter((a) => TABS[tab][2].includes(a.status));
   $('list').replaceChildren(...(list.length ? list.map(card) : [el('article', {}, el('p', { className: 'dim', textContent: tab === 'send' ? 'Nothing to send. Accept an application first.' : 'Nothing here right now.' }))]));
 }
 async function load() { const d = await api('/applications'); apps = d.applications; me = d.me; localStorage.setItem('token', token); $('login').hidden = true; $('nav').hidden = false; draw(); }
 const open = () => load().catch((e) => say(e.message));
-for (const b of $('nav').children) b.onclick = () => { tab = b.dataset.tab; draw(); scrollTo(0, 0); };
+for (const b of $('nav').children) b.onclick = async () => { tab = b.dataset.tab; if (tab === 'me') { $('list').replaceChildren(); try { info = await api('/me'); } catch (e) { say(e.message); } } draw(); scrollTo(0, 0); };
 $('login').onsubmit = (e) => { e.preventDefault(); token = $('token').value.trim(); $('token').value = ''; open(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && token) open(); });
 if (token) open(); else $('login').hidden = false;

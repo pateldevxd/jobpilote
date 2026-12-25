@@ -12,6 +12,7 @@ import { resolveCompany } from './lib/company.js';
 import { careerSearchQuery, sourceType, isDirectApply, excludePortals, SOURCE_LABELS } from './lib/careers.js';
 import { APPLY_TYPES } from './lib/apply.js';
 import { cleanDomain, validateProxyConfig, parseProxyList } from './lib/pac.js';
+import { FORM_ORIGINS } from './lib/fill.js';
 import { isHttpUrl } from './lib/url.js';
 import { log, setSecrets } from './lib/log.js';
 import { redact } from './lib/redact.js';
@@ -752,6 +753,39 @@ function drawNewJobs() {
 const makeApplication = (keys) => njDo(() => server('/applications/make', { keys }), (r) => (r.queued ? 'Writing the CV and cover letter. They appear under Applications.' : 'Nothing to write.'));
 const decide = (a, decision) => njDo(() => server('/applications/decide', { id: a.id, decision }));
 
+// Opens the form in a new tab; the background fills it in. Asks once for access to the usual form systems.
+function openAndFill(a) {
+  chrome.permissions.request({ origins: FORM_ORIGINS }).catch(() => false).then(async (ok) => {
+    const r = await send('fillOpen', { id: a.id, url: a.send_url || a.apply_url || a.url });
+    if (r && r.error) toast(r.error); else if (!ok) toast('No access to the form sites: click the DorkPilot icon on the form to fill it in.');
+  });
+}
+
+// ---------- my information ----------
+
+const meRow = (x = { question: '', answer: '' }) => {
+  const row = h('div', { class: 'row me-extra' }, h('input', { class: 'q grow', placeholder: 'Question', value: x.question, maxlength: 300 }), h('textarea', { class: 'a grow', rows: 2, placeholder: 'Your answer', maxlength: 3000 }, x.answer));
+  row.append(h('button', { onclick: () => row.remove() }, 'Remove'));
+  return row;
+};
+function drawMe(info) {
+  $('meHint').textContent = info.missing.length ? `Still empty: ${info.missing.join(', ')}` : 'Everything is filled in.';
+  setChildren($('meFields'), info.fields.map((f) => {
+    const e = f.kind === 'choice' ? h('select', { 'data-key': f.key }, h('option', { value: '' }, 'Choose'), f.options.map((o) => h('option', { value: o }, o))) : h('input', { 'data-key': f.key, type: ['date', 'month'].includes(f.kind) ? f.kind : 'text', autocomplete: 'off' });
+    e.value = info.values[f.key];
+    return h('label', { title: f.hint }, f.label, e);
+  }));
+  setChildren($('meExtra'), info.extra.map((x) => meRow(x)));
+}
+const loadMe = () => server('/me').then(drawMe).catch((e) => toast(e.message));
+$('meBox').ontoggle = () => { if ($('meBox').open) loadMe(); };
+$('btnMeAdd').onclick = () => $('meExtra').append(meRow());
+$('btnMeSave').onclick = async () => {
+  const values = Object.fromEntries([...$('meFields').querySelectorAll('[data-key]')].map((e) => [e.dataset.key, e.value]));
+  const extra = [...$('meExtra').children].map((r) => ({ question: r.querySelector('.q').value, answer: r.querySelector('.a').value }));
+  try { drawMe(await server('/me', { values, extra })); toast('Saved.'); } catch (e) { toast(e.message); }
+};
+
 async function openPdf(a, name) {
   const tab = window.open('about:blank'); // opened before the wait, while the click still counts
   try {
@@ -777,7 +811,7 @@ function drawApplications() {
     h('td', { class: 'small' }, h('span', { class: 'badge ' + AP_STATE[a.status][1] }, AP_STATE[a.status][0]), a.note ? h('div', { class: 'sub' }, a.note) : null),
     h('td', { class: 'nowrap' },
       a.status === 'ready' ? btn('Approve', () => decide(a, 'approved'), 'primary') : null,
-      a.status === 'approved' ? [link(a.apply_url || a.url, 'Open apply page'), btn('Mark as sent', () => decide(a, 'sent'), 'primary'), btn('Undo', () => decide(a, 'ready'))] : null,
+      a.status === 'approved' ? [btn('Open and fill', () => openAndFill(a), 'primary'), link(a.send_url || a.apply_url || a.url, 'Open apply page'), btn('Mark as sent', () => decide(a, 'sent'), 'primary'), btn('Undo', () => decide(a, 'ready'))] : null,
       a.status === 'skipped' && a.lang ? btn('Undo', () => decide(a, 'ready')) : null,
       ['ready', 'failed'].includes(a.status) ? [btn('Write again', () => makeApplication([a.job_key])), btn('Skip', () => decide(a, 'skipped'))] : null)))
     : h('tr', {}, h('td', { colspan: 5, class: 'muted' }, 'Nothing here yet. Save a job, or click "Write CV" next to one.')));

@@ -79,3 +79,5 @@ td.details { font-family: ui-monospace, Consolas, monospace; font-size: 11px; co
 .nowrap, #apRows button { white-space: nowrap; }
 #njRows button { white-space: nowrap; margin-right: 4px; }
 #njConnect summary, #page-newjobs details summary { cursor: pointer; }
+.me-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.me-fields label { display: flex; flex-direction: column; gap: 4px; }

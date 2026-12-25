@@ -28,6 +28,7 @@ with db:
 folder = store.DATA / "applications" / "1"
 folder.mkdir(parents=True)
 (folder / "cv.pdf").write_bytes(b"%PDF-1.4 test")
+(folder / "letter.pdf").write_bytes(b"%PDF-1.4 letter")
 db.close()
 server = api.make_server("127.0.0.1", 0, sys.argv[1])
 print(f"http://127.0.0.1:{server.server_port}", flush=True)

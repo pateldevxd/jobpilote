@@ -419,3 +419,46 @@ test('server token is hidden in exported settings', async () => {
   assert.ok(secretsOf(s).includes('tok-123456'));
   assert.ok(!/tok-123456|100\.101/.test(JSON.stringify(publicSettings(s))));
 });
+
+test('application forms: which detail belongs to which question', async () => {
+  const { keyFor } = await import('../../lib/fill.js');
+  const key = (label, kind = 'text', more = {}) => keyFor({ label, kind, name: '', auto: '', placeholder: '', ...more });
+  const cases = { // questions seen on real Recruitee and Lever forms, and tricky ones
+    'Full name *': 'full_name', 'Vor- und Nachname *': 'full_name', 'First and last name': 'full_name', Vorname: 'first_name', 'Last name': 'last_name', 'E-Mail-Adresse *': 'email', 'Telefonnummer *': 'phone',
+    'Earliest entry date? *': 'start', 'What is your earliest possible start date? *': 'start', 'Wann ist dein frühestes Startdatum? ✱': 'start', 'What is your salary expectation? *': 'salary_hour', 'Until when are you registered as a student? *': 'study_end',
+    'What is your nationality? *': 'nationality', 'Current location ✱': 'city', 'LinkedIn URL': 'linkedin', 'Straße und Hausnummer': 'street', Hausnummer: 'house',
+    'Name of the employee?': null, 'Current company': null, 'Country of birth': null, 'Current manager name': null, 'What makes you a strong fit for this position? (Max 3 sentences) *': null, 'Gehaltsvorstellung (Jahresgehalt)': null, 'PLZ / Ort': null, 'Why do you want to work here?': null,
+  };
+  for (const [label, want] of Object.entries(cases)) assert.equal(key(label), want, label);
+  const radio = { 'Are you legally authorized to work in Germany? *': 'permit', 'Do you now or in the future require visa sponsorship?': 'sponsorship', 'Do you have the right to work in Switzerland?': null, 'Benötigst du eine Arbeitserlaubnis?': null, 'Are you already an employee of an SGB-SMIT Group company? *': null,
+    'Was the position recommended by an employee of the SGB-SMIT Group?': null, 'Are you willing to undergo a background check? *': null, 'Wie würdest du deine DEUTSCH-KENNTNISSE einschätzen? ✱': 'german', 'Handelt es sich bei dem Praktikum um ein Pflichtpraktikum? ✱': null, 'Bist du aktuell immatrikuliert?': 'enrolled' };
+  for (const [label, want] of Object.entries(radio)) assert.equal(key(label, 'radio'), want, label);
+  assert.equal(key('', 'text', { name: 'candidate.firstName' }), 'first_name');
+  assert.equal(key('', 'text', { name: 'x1', auto: 'section-a family-name' }), 'last_name');
+  assert.equal(key('Something new', 'text', { name: 'email' }), null);
+});
+
+test('application forms: options, dates, files and own answers', async () => {
+  const { pickOption, planFill, isFormHost, mayFill } = await import('../../lib/fill.js');
+  const lever = ['Keine', 'Anfänger / Grundkenntnisse (A1 - A2)', 'Erweiterte Kenntnisse (B1 - B2)', 'Fortgeschritten (C1)', 'Muttersprachniveau (C2)'];
+  assert.equal(pickOption('german', 'B2', lever), 2);
+  assert.equal(pickOption('english', 'fluent', lever), -1);
+  assert.equal(pickOption('permit', 'yes', ['Ja', 'Nein']), 0);
+  assert.equal(pickOption('permit', 'yes', ['Yes, EU citizen', 'Yes, with a visa', 'No']), -1);
+  assert.equal(pickOption('permit', '', ['', 'Nein']), -1);
+  assert.equal(pickOption('country', 'Germany', ['Choose', 'Dänemark', 'Deutschland']), 2);
+  const me = { values: { first_name: 'Ada', last_name: 'Test', phone: '+49 176 1', street: 'Am Weg 5a', zip: '89073', city: 'Ulm', salary_hour: '16', study_end: '2028-02', birth_date: '2000-02-01', start: '' }, extra: [{ question: 'Why do you want to join us?', answer: 'Because.' }] };
+  const f = (label, kind = 'text', more = {}) => ({ label, kind, name: '', ...more });
+  const run = (fields, ctx) => planFill(fields.map((x, i) => ({ ...x, i })), me, { now: new Date(2026, 11, 25).getTime(), ...ctx }).map((p) => [p.i, p.value ?? p.files ?? p.option]);
+  assert.deepEqual(run([f('Name'), f('Phone', 'tel'), f('Start date', 'date'), f('Startdatum'), f('Salary', 'number'), f('Gehaltsvorstellung'), f('Expected graduation', 'date'), f('Geburtsdatum')], { lang: 'de' }),
+    [[0, 'Ada Test'], [1, '+491761'], [2, '2026-12-25'], [3, 'ab sofort'], [4, '16'], [5, '16 € pro Stunde'], [6, '2028-02-29'], [7, '01.02.2000']]);
+  assert.deepEqual(run([f('Street'), f('House number'), f('Address')]), [[0, 'Am Weg'], [1, '5a'], [2, 'Am Weg 5a, 89073 Ulm']]);
+  assert.deepEqual(run([f('Start date', 'date'), f('End date', 'date')]), []);
+  assert.deepEqual(run([f('Wann ist dein frühestes Startdatum?')], { lang: 'en' }), [[0, 'ab sofort']]);
+  assert.deepEqual(run([f('Nationality'), f('Why do you want to join us? *', 'textarea')]), [[1, 'Because.']]);
+  const files = [f('CV or resume *', 'file'), f('Cover letter', 'file'), f('Additional documents', 'file'), f('Resume', 'file', { accept: '.docx' }), f('Lebenslauf und Anschreiben', 'file', { multiple: true })];
+  assert.deepEqual(run(files, { files: true }), [[0, ['cv']], [1, ['letter']], [4, ['cv', 'letter']]]);
+  assert.deepEqual(run(files), []);
+  assert.deepEqual(['https://join.com/x', 'https://a.recruitee.com/o', 'http://join.com/', 'https://join.com.evil.de/', 'https://evil-join.com/'].map(isFormHost), [true, true, false, false, false]);
+  assert.deepEqual(['https://www.google.com/recaptcha/api2', 'https://newassets.hcaptcha.com/x', 'https://challenges.cloudflare.com/', 'chrome://x', 'https://jobs.x.de/'].map(mayFill), [false, false, false, false, true]);
+});

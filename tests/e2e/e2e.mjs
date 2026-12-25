@@ -79,6 +79,23 @@ const site = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(`<!doctype html><html lang="de"><head><title>Test</title></head><body>${pages[u.pathname]}</body></html>`);
   }
+  if (u.pathname === '/form') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(`<!doctype html><html lang="de"><head><title>Form</title></head><body><form id="f" onsubmit="window.sent=1;return false">
+<label for="n">Vor- und Nachname *</label><input id="n" required><label>E-Mail <input type="email" name="email" value="own@example.de"></label>
+<label for="p">Telefon</label><input id="p" type="tel" value="+49">
+<div style="position:absolute;left:-9999px"><label for="trap">Vorname</label><input id="trap"></div>
+<fieldset><legend>Darfst du in Deutschland arbeiten? Arbeitserlaubnis *</legend><label><input type="radio" name="wp" value="1" required> Ja</label><label><input type="radio" name="wp" value="0"> Nein</label></fieldset>
+<div class="q"><div>DEUTSCH-KENNTNISSE *</div><ul><li><label><input type="radio" name="de" value="a">A1 - A2</label></li><li><label><input type="radio" name="de" value="b">B1 - B2</label></li></ul></div>
+<label for="land">Land</label><select id="land"><option value="">Bitte wählen</option><option>Dänemark</option><option>Deutschland</option></select>
+<label for="cv">Lebenslauf *</label><input id="cv" type="file" accept="application/pdf" style="opacity:0"><label for="cl">Anschreiben</label><input id="cl" type="file">
+<label for="why">Warum wir? *</label><textarea id="why" required></textarea>
+<label><input type="checkbox" id="ok" required> Ich stimme zu</label><textarea name="g-recaptcha-response" style="display:none"></textarea>
+<div id="panel" hidden><label for="late">Ort</label><input id="late"><label for="cv2">CV</label><input id="cv2" type="file"></div><div id="host"></div><div id="step2"></div><button>Senden</button></form><footer><form><input type="email" id="news" required><button>Newsletter abonnieren</button></form></footer>
+<script>host.attachShadow({mode:'open'}).innerHTML='<label for="s">Nachname</label><input id="s">';
+let seen=[];n.addEventListener('input',()=>{seen.push(n.value);window.seen=seen;});
+window.next=()=>{step2.innerHTML='<label for="z">PLZ</label><input id="z"><label for="st">Straße</label><input id="st">';};</script></body></html>`);
+  }
   if (u.pathname === '/limited') { limitedCalls++; res.writeHead(429, { 'retry-after': '1' }); return res.end('slow down'); }
   if (u.pathname === '/file.pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4'); }
   res.writeHead(404); res.end('not found');
@@ -135,6 +152,9 @@ function prepareExtension() {
   for (const f of ['manifest.json', 'background.js', 'offscreen.html', 'offscreen.js', 'dashboard.html', 'dashboard.css', 'dashboard.js']) fs.copyFileSync(path.join(ROOT, f), path.join(extDir, f));
   fs.cpSync(path.join(ROOT, 'lib'), path.join(extDir, 'lib'), { recursive: true });
   const m = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8'));
+  // test-only: the local test form counts as a form system
+  const fill = path.join(extDir, 'lib/fill.js');
+  fs.writeFileSync(fill, fs.readFileSync(fill, 'utf8').replace("u.protocol === 'https:' &&", "u.hostname === '127.0.0.1' ||"));
   m.host_permissions.push('http://127.0.0.1/*', 'http://localhost/*', 'http://dp-test.example/*', 'https://dp-test.example/*', 'http://*.dp-test.example/*', 'https://*.dp-test.example/*', 'http://*.allvisit.test/*'); // test-only grants
   fs.writeFileSync(path.join(extDir, 'manifest.json'), JSON.stringify(m, null, 2));
 }
@@ -480,11 +500,33 @@ async function main() {
     await aqClick('Approve');
     await waitFor(async () => (await aq()).includes('approved, not sent'), 10000, 'approved application');
     const aqApproved = await aq();
+    await evalIn(`document.getElementById('meBox').open = true`);
+    await waitFor(async () => (await evalIn('document.querySelectorAll("#meFields [data-key]").length')) > 20, 10000, 'my information');
+    const meBefore = await evalIn('document.getElementById("meHint").textContent');
+    await evalIn(`(() => { const set = { permit: 'yes', german: 'B2', country: 'Germany', zip: '89073', street: 'Weg 5' }; for (const [k, v] of Object.entries(set)) document.querySelector('#meFields [data-key=' + k + ']').value = v;
+      document.getElementById('btnMeAdd').click(); document.querySelector('.me-extra .q').value = 'Warum wir?'; document.querySelector('.me-extra .a').value = 'Darum.'; document.getElementById('btnMeSave').click(); })()`);
+    await waitFor(async () => (await cmd('server', { path: '/me' })).extra.length === 1, 10000, 'saved information');
+    check('My information: name comes from the CV, empty fields are named, saving works', () => assert.ok(meBefore.includes('Nationality') && !meBefore.includes('First name')));
+    await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/form` });
+    let form;
+    await waitFor(async () => { const t = (await cdp.send('Target.getTargets')).targetInfos.find((x) => x.url.endsWith('/form')); if (!t) return false; form = (await cdp.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId; return true; }, 10000, 'form tab');
+    const read = () => evalIn(`({ n: n.value, seen: window.seen, email: f.email.value, p: p.value, trap: trap.value, wp: f.wp.value, de: f.de.value, land: land.value, cv: [...cv.files].map((x) => x.name + x.size), cl: [...cl.files].map((x) => x.name), why: why.value, ok: ok.checked, captcha: f['g-recaptcha-response'].value, shadow: host.shadowRoot.getElementById('s').value, sent: window.sent || 0, z: document.getElementById('z')?.value, st: document.getElementById('st')?.value, news: news.value, late: late.value, cv2: cv2.files.length, box: document.getElementById('dorkpilot-fill')?.textContent })`, form);
+    await waitFor(async () => (await read()).cl.length === 1, 15000, 'filled form').catch(async (e) => { console.log('   form:', JSON.stringify(await read())); throw e; });
+    const got = await read();
+    check('Form: text, phone, radio, select, own answer, shadow DOM, CV and letter filled in', () => assert.deepEqual([got.n, got.p, got.wp, got.de, got.land, got.why, got.shadow, got.cv, got.cl, got.seen], ['Ada Test', '+491', '1', 'b', 'Deutschland', 'Darum.', 'Test', ['Ada_Test_CV_Example_GmbH.pdf13'], ['Ada_Test_Cover_Letter_Example_GmbH.pdf'], ['Ada Test']]));
+    check('Form: your own text, hidden trap, closed tab, newsletter, consent box, CAPTCHA and send button left alone', () => assert.deepEqual([got.email, got.trap, got.ok, got.captcha, got.sent, got.news, got.late, got.cv2], ['own@example.de', '', false, '', 0, '', '', 0]));
+    await evalIn('panel.hidden = false', form);
+    await waitFor(async () => { const r = await read(); return r.late === 'Ulm' && r.cv2 === 1; }, 10000, 'opened tab');
+    await evalIn('window.next()', form);
+    await waitFor(async () => (await read()).z === '89073', 10000, 'second step');
+    const got2 = await read();
+    check('Form: a later step is filled in too, files are attached once', () => { assert.equal(got2.st, 'Weg 5'); assert.equal(got2.cv.length, 1); assert.ok(got2.box.includes('fields filled in')); });
+    if (process.env.FORM_SHOT) fs.writeFileSync(process.env.FORM_SHOT, Buffer.from((await cdp.send('Page.captureScreenshot', {}, form)).data, 'base64'));
     await aqClick('Mark as sent');
     await waitFor(async () => (await aq()).includes('Nothing here yet'), 10000, 'sent application');
     check('Application: PDF loads, approve comes before "sent"', () => { assert.ok(aqBefore.includes('to check') && !aqBefore.includes('Mark as sent')); assert.ok(aqApproved.includes('Open apply page')); assert.ok(atob(pdf.pdf).startsWith('%PDF')); });
     const leak = JSON.stringify([await db('logs'), await evalIn('window.__dp.buildDiagnostics()'), await evalIn("window.__dp.exportData('report', 'json')")]);
-    check('Server token is in no log, diagnostics or report', () => assert.ok(!leak.includes(T)));
+    check('Server token is in no log, diagnostics or report', () => assert.ok(!leak.includes(T) && !leak.includes('Darum.') && !leak.includes('Weg 5')));
     if (process.env.E2E_SHOT) {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }, dash);
       fs.writeFileSync(process.env.E2E_SHOT, Buffer.from((await cdp.send('Page.captureScreenshot', {}, dash)).data, 'base64'));

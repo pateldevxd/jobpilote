@@ -225,13 +225,22 @@
     </div>
     <div class="card">
       <h2>Applications</h2>
-      <p class="muted small">Your job server writes a CV and cover letter for new good Werkstudent matches and for every job you save. Read both, then approve. Nothing is sent by itself: after approving, open the apply page, send your application and mark it as sent.</p>
+      <p class="muted small">Your job server writes a CV and cover letter for new good Werkstudent matches and for every job you save. Read both, then approve. Nothing is sent by itself: after approving, <b>Open and fill</b> opens the form and fills in your information, CV and letter. Check it, tick the consent boxes, press send and mark it as sent. If a form stays empty, click the DorkPilot icon on it (or press Alt+Shift+F).</p>
       <div class="row wrap">
         <select id="aqStatus"><option value="">Open ones</option><option value="ready">To check</option><option value="approved">Approved</option><option value="sent">Sent</option><option value="skipped">Skipped</option><option value="failed">Failed</option></select>
         <span id="aqCount" class="muted small"></span>
       </div>
       <table class="tbl"><thead><tr><th>Job</th><th>Documents</th><th>Written for</th><th>State</th><th></th></tr></thead><tbody id="aqRows"></tbody></table>
     </div>
+    <details class="card" id="meBox"><summary>My information</summary>
+      <p class="muted small">Used to fill in application forms. Saved on your job server only; you can also edit it in the phone app.</p>
+      <p id="meHint" class="small"></p>
+      <div id="meFields" class="me-fields"></div>
+      <h3>Other questions</h3>
+      <p class="muted small">Copy a question from a form and write your answer. Next time it is filled in for you.</p>
+      <div id="meExtra"></div>
+      <div class="row"><button id="btnMeAdd">Add a question</button><button id="btnMeSave" class="primary">Save</button></div>
+    </details>
     <details class="card"><summary>Sources</summary>
       <table class="tbl"><thead><tr><th>Company</th><th>System</th><th>Last run</th><th>Student jobs</th><th>State</th><th></th></tr></thead><tbody id="njFeeds"></tbody></table>
     </details>

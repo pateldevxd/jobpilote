@@ -88,6 +88,8 @@ ssh user@100.x.y.z cat jobpilot-data/token
 
 Enter `http://100.x.y.z:8765` and the token on the New jobs page under **Job server connection**. The API listens on the Tailscale address only, and every request needs the token.
 
+**Filling in forms:** enter your details once under **My information**. After you approve an application, **Open and fill** opens its form and fills in your details, CV and letter. You check it, tick the consent boxes and press send. On other sites click the DorkPilot icon on the form, or press Alt+Shift+F.
+
 ## Companies & career pages
 
 The **Companies** page lists every company found in your results and finds its career page so you can apply directly:

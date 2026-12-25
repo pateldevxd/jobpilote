@@ -10,6 +10,7 @@
     "storage",
     "unlimitedStorage",
     "scripting",
+    "activeTab",
     "alarms",
     "offscreen",
     "proxy",
@@ -29,6 +30,10 @@
     "next-dork": {
       "suggested_key": { "default": "Alt+Shift+N" },
       "description": "Save this page and open the next dork"
+    },
+    "fill-form": {
+      "suggested_key": { "default": "Alt+Shift+F" },
+      "description": "Fill the application form on this page with your information"
     }
   },
   "content_security_policy": {

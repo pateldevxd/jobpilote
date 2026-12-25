@@ -14,6 +14,8 @@ Every request except the first two lines needs "Authorization: Bearer <token>". 
   GET  /applications/file?id=1&name=cv    one PDF (cv | letter) as base64
   POST /applications/make {keys}    write a CV and letter for these jobs
   POST /applications/decide {id, decision}    approved | skipped | sent | ready
+  GET  /me                          your details for application forms, with the list of fields
+  POST /me {values, extra}          save them
 """
 import base64
 import fcntl
@@ -31,6 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import answers
 import documents
 import feeds as F
 import store
@@ -126,15 +129,13 @@ def file_name(person, name, company):
 def applications(db, _q, _b):
     path = store.DATA / "profile.json"
     p = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    first, _, last = p.get("name", "").rpartition(" ")
-    me = {"First name": first, "Last name": last, "Email": p.get("email"), "Phone": p.get("phone"), "LinkedIn": p.get("linkedin") and "https://" + p["linkedin"], "City": p.get("city")}
     token, until, out = load_token(), int(time.time()) + LINK_SECONDS, store.list_applications(db)
     for a in out:
         # Arbeitnow forwards <job page>/apply to the company's own form.
         a["send_url"] = a["apply_url"] or (a["url"].split("?")[0].rstrip("/") + "/apply" if a["source"] == "arbeitnow" else a["url"])
         for name in documents.FILES if a["lang"] else ():
             a[name + "_url"] = f"/f/{a['id']}/{name}/{until}/{sign(token, a['id'], name, until)}/{file_name(p.get('name', ''), name, a['company'])}"
-    return {"applications": out, "me": {k: v for k, v in me.items() if v}}
+    return {"applications": out, "me": answers.to_copy()}
 
 
 def pdf_path(app_id, name):
@@ -166,7 +167,13 @@ def applications_decide(db, _q, b):
     return {"changed": store.decide_application(db, b["id"], b.get("decision"))}
 
 
-ROUTES = {("GET", "/status"): status, ("GET", "/jobs"): jobs, ("POST", "/jobs/status"): jobs_status, ("GET", "/feeds"): feeds,
+def me_save(_db, _q, b):
+    answers.save(b.get("values"), b.get("extra"))
+    return answers.describe()
+
+
+ROUTES = {("GET", "/me"): lambda *_: answers.describe(), ("POST", "/me"): me_save,
+          ("GET", "/status"): status, ("GET", "/jobs"): jobs, ("POST", "/jobs/status"): jobs_status, ("GET", "/feeds"): feeds,
           ("POST", "/feeds/add"): feeds_add, ("POST", "/feeds/enable"): feeds_enable, ("POST", "/run"): lambda *_: start_run(),
           ("GET", "/applications"): applications, ("GET", "/applications/file"): applications_file,
           ("POST", "/applications/make"): applications_make, ("POST", "/applications/decide"): applications_decide}
