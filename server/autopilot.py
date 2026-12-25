@@ -105,7 +105,7 @@ def work_on(db, app_id, open_form, sleep=time.sleep, clock=time.time):
         waited = now - since
         if watched or v.state != "ready":
             continue
-        if turn == "captcha" and waited > CAPTCHA_HOURS * 3600:
+        if turn in ("captcha", "google") and waited > CAPTCHA_HOURS * 3600:
             put_aside(db, app_id, "The CAPTCHA was not solved in time.", again=True)
         elif turn == "answers" and waited > STUCK_SECONDS:
             put_aside(db, app_id, "Needs your answer: " + "; ".join(v.open_questions or v.need)[:250])

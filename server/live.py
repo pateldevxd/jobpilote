@@ -49,18 +49,41 @@ const puzzle = frames.some((e) => /bframe|frame=challenge/.test(e.src));
 const boxes = [...document.querySelectorAll('.g-recaptcha,.h-captcha,.cf-turnstile')].filter(big);
 const tokens = [...document.querySelectorAll('[name=g-recaptcha-response],[name=h-captcha-response],[name=cf-turnstile-response]')];
 const captcha = puzzle || ((frames.length || boxes.length) && !tokens.some((e) => e.value)) ? 'todo' : '';
-const fields = [...document.querySelectorAll('input:not([type=hidden]),select,textarea')].filter((e) => (seen(e) || (e.type === 'file' && e.parentElement && seen(e.parentElement))) && !e.closest('footer') && !/captcha|turnstile/.test(e.name));
+const fields = [...document.querySelectorAll('input:not([type=hidden]),select,textarea,[role=radio]:not(input)')].filter((e) => (seen(e) || (e.type === 'file' && e.parentElement && seen(e.parentElement))) && !e.closest('footer') && !/captcha|turnstile/.test(e.name));
 const buttons = [...document.querySelectorAll('button,input[type=submit]')].filter((e) => seen(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && !e.closest('footer'));
 const text = (e) => (e.value || e.textContent).replace(/\\s+/g, ' ').trim();
 const send = buttons.find((e) => /^(send|submit|absenden|abschicken|apply|bewerben|jetzt bewerben)( (now|application|my application|your application))?$|^bewerbung (jetzt )?(ab)?(senden|schicken|einreichen)$|^(jetzt )?absenden$/i.test(text(e)));
 const next = buttons.find((e) => /^(weiter|continue|next|next step|nächster schritt)$/i.test(text(e)));
 const b = fields.length ? send || next : null;
-return { need, captcha, solved: tokens.some((e) => !!e.value), fields: location.pathname + '|' + fields.map((e) => e.name || e.id).join(','), count: fields.length, button: b ? (b === send ? 'send' : 'next') : '',
+return { need, captcha, solved: tokens.some((e) => !!e.value), fields: location.pathname + '|' + fields.map((e) => e.name || e.id || '').join(','), count: fields.length, button: b ? (b === send ? 'send' : 'next') : '',
   thanks: /thank you|thanks for (applying|your)|vielen dank|danke für|application (was |has been )?(submitted|received|sent)|bewerbung (wurde |ist )?(erfolgreich |bei uns )*(gesendet|versendet|eingegangen|übermittelt|abgeschickt)/i.test(document.body ? document.body.innerText : ''),
   text: b ? text(b) : '' }; })"""
 # Middle of the button, or null when something lies over it.
 SPOT = """((want) => { const e = [...document.querySelectorAll('button,input[type=submit]')].find((x) => (x.value || x.textContent).replace(/\\s+/g, ' ').trim() === want && !x.disabled && x.getClientRects().length && !x.closest('footer'));
 if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); return top && (e === top || e.contains(top)) ? [x, y] : null; })"""
+# "Continue with Google": only with the account you logged in with, and only for name, email address and picture.
+GOOGLE = """((EMAIL) => { const T = (e) => e.textContent.replace(/\\s+/g, ' ').trim(), all = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length), text = document.body ? document.body.innerText : '';
+const go = (e, what) => { e.focus(); return { what }; };
+if (location.hostname !== 'accounts.google.com') {
+  if (!/\\/(authentication|login|sign-?in|sign-?up|register)\\b/i.test(location.pathname)) return null;
+  const e = all('button,a,[role=button]').find((e) => /^(continue|weiter|sign ?(in|up)|log ?in|anmelden|registrieren|einloggen) (with|mit|über|using) google$/i.test(T(e))); return e ? go(e, 'start') : null; }
+if (/\\/challenge\\//.test(location.pathname)) return { what: 'verify', number: (text.match(/^\\s*(\\d{1,3})\\s*$/m) || [])[1] || '' };
+const mine = all('button,[role=link],[data-identifier]').find((e) => EMAIL && T(e).toLowerCase().includes(EMAIL.toLowerCase()));
+if (/accountchooser/.test(location.pathname)) return mine ? go(mine, 'account') : { what: 'login' };
+const next = all('button').find((e) => /^(continue|weiter|fortfahren)$/i.test(T(e)));
+if (next && /oauth|consent/.test(location.pathname) && /email address|e-mail-adresse/i.test(text) && !/drive|calendar|kalender|contacts|kontakte|delete|löschen|manage|verwalten|send email|read, compose/i.test(text)) return go(next, 'agree');
+return { what: 'other' }; })"""
+# JOIN keeps the CV of your last application. It is taken out, then the one for this job goes in.
+JOIN_CV = """(async (file) => { const wait = (n) => new Promise((r) => setTimeout(r, n));
+if (!/^(join\\.com|127\\.0\\.0\\.1)$/.test(location.hostname) || !/\\/apply\\/cv$/.test(location.pathname)) return '';
+const input = () => document.querySelector('input[type=file]');
+if (!input()) { const m = document.querySelector('button[id^="menu:"][id$=":trigger"]'); if (!m) return 'wait'; m.click(); await wait(1200);
+  const x = document.querySelector('[role=menuitem][id$="remove-file"]'); if (!x) return 'stuck'; x.click();
+  for (let n = 0; n < 20 && !input(); n++) await wait(300); if (!input()) return 'stuck'; }
+const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(file.pdf), (c) => c.charCodeAt(0))], file.name, { type: 'application/pdf' }));
+const i = input(); i.files = d.files; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }));
+for (let n = 0; n < 28 && input(); n++) await wait(300); return input() ? 'stuck' : 'done'; })"""
+JOIN_NEXT = """(() => { const b = [...document.querySelectorAll('button')].find((e) => /^(weiter|continue|next)$/i.test(e.textContent.trim()) && !e.disabled); if (!b) return false; b.click(); return true; })()"""
 COUNTDOWN = 5
 PUZZLE_LIFE = 110  # seconds; a CAPTCHA closes by itself after about 2 minutes, solved or not
 # Cookie banners lie over forms. Only the refusing button is pressed.
@@ -172,7 +195,9 @@ class Live:
         self.auto, self.on_sent, self.turn, self.sent, self.open_questions, self.send_pressed, self.seen, self.touched = me()["values"].get("auto_send") == "yes", on_sent, "", False, [], False, 0, 0
         self.hosts, self.used, self.page, self.brain = set(), time.time(), None, None
         self.input, self.mouse, self.at = threading.Lock(), False, (0, 0)
-        self.chrome = Chrome(store.DATA / "browser", self.event)
+        google = store.DATA / "google-profile"  # you logged in there once yourself
+        self.google, self.cv = google.exists(), ""
+        self.chrome = Chrome(google if self.google else store.DATA / "browser", self.event, keep=self.google)
         threading.Thread(target=self.open, daemon=True).start()
 
     def ev(self, code, session=None, **k):
@@ -214,6 +239,35 @@ class Live:
             self.state, self.error = "error", str(e) if isinstance(e, ValueError) else "The form could not be opened."
             print("LIVE", type(e).__name__, file=sys.stderr)
 
+    def account(self):
+        """Logs in with your Google account where a site wants one. -> True while that is going on"""
+        g = self.ev(f"{GOOGLE}({json.dumps(self.me()['values'].get('email', ''))})") if self.google else None
+        if not g:
+            return False
+        if g["what"] in ("start", "account", "agree"):
+            for kind in ("keyDown", "keyUp"):
+                self.chrome.send("Input.dispatchKeyEvent", {"type": kind, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, **({"text": "\r"} if kind == "keyDown" else {})}, self.page)
+            self.turn = "wait"
+            time.sleep(4)
+        else:
+            self.turn, self.need = "google", []
+            self.message = f"Tap Yes in your Gmail app, then {g['number']}." if g.get("number") else ""
+        return True
+
+    def join_cv(self):
+        """-> True while JOIN's page for the CV is open"""
+        if self.cv == "done" or not self.app["lang"]:
+            return False
+        name, pdf = self.file("cv")
+        r = self.ev(f"{JOIN_CV}({json.dumps({'name': name, 'pdf': base64.b64encode(pdf).decode()})})")
+        if r == "done":
+            self.cv, self.filled = "done", self.filled + 1
+            time.sleep(1)
+            self.ev(JOIN_NEXT)
+        elif r == "stuck":
+            self.turn = "look"
+        return bool(r)
+
     def finish(self):
         """After filling in: waits for you where you are needed, presses the button when nothing is left. Runs until the form is sent."""
         pressed, had_form, last, still, go = {}, False, None, 0, 0  # pressed: page with these fields -> when, button
@@ -222,6 +276,8 @@ class Live:
             time.sleep(1)
             try:
                 self.ev(COOKIES)
+                if self.account() or self.join_cv():
+                    continue
                 s = self.ev(f"{STEP}({json.dumps(self.auto)})")
             except ValueError:
                 last = None  # between two pages

@@ -19,7 +19,7 @@ nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background
 label{display:block;margin-top:8px}summary{padding:12px 0;font-weight:500}.need{border:2px solid #d97706}
 nav button{flex:1;font-size:15px;padding:8px 4px;max-width:220px;background:none;color:var(--dim)}nav button[aria-current=true]{background:var(--soft);color:inherit;font-weight:700}
 #live{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}#live header,#live footer{padding:8px 10px}#live .bar{display:flex;gap:8px}#live .bar>*{flex:1;margin:0}#live .bar>.small{flex:0 0 auto}
-#live[data-turn=captcha] #lvHint,#live[data-turn=answers] #lvHint,#live[data-turn=look] #lvHint{background:#d97706;color:#fff;border-radius:8px;padding:8px 10px;margin-top:6px}#live[data-turn=sending] #lvHint{background:#15803d;color:#fff;border-radius:8px;padding:8px 10px;margin-top:6px}
+#live[data-turn=captcha] #lvHint,#live[data-turn=google] #lvHint,#live[data-turn=answers] #lvHint,#live[data-turn=look] #lvHint{background:#d97706;color:#fff;border-radius:8px;padding:8px 10px;margin-top:6px}#live[data-turn=sending] #lvHint{background:#15803d;color:#fff;border-radius:8px;padding:8px 10px;margin-top:6px}
 #view{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;background:#0003}#shot{height:100%;max-width:100%;object-fit:contain;object-position:top;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #msg{z-index:9;position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;padding:12px 14px;border-radius:10px;background:#111827;color:#fff;text-align:center}
 </style></head><body><main>
@@ -103,13 +103,13 @@ let live = null, liveInfo = null, auto = { on: false };
 async function lookForCaptcha() {
   if (live || document.hidden || !token || !$('login').hidden || tab === 'me') return;
   const s = await api('/live?peek=1').catch(() => null);
-  if (!s || live || s.turn !== 'captcha') return;
+  if (!s || live || !['captcha', 'google'].includes(s.turn)) return;
   live = { id: s.id, company: s.company, attached: true }; liveInfo = s;
-  $('lvTitle').textContent = s.company; $('lvHint').textContent = TURN.captcha; $('live').dataset.turn = 'captcha'; $('lvText').value = ''; $('shot').hidden = true; $('live').hidden = false;
+  $('lvTitle').textContent = s.company; $('lvHint').textContent = TURN[s.turn]; $('live').dataset.turn = s.turn; $('lvText').value = ''; $('shot').hidden = true; $('live').hidden = false;
   watchLive(live);
 }
 setInterval(lookForCaptcha, 5000);
-const TURN = { answers: 'Please answer the open questions: tap the orange field, then type below.', captcha: 'Your turn: solve the CAPTCHA. If it runs out of time, a new one comes by itself. Stay here.', sending: 'Everything is ready. Sending in a few seconds. Tap Stop to prevent it.', wait: 'Working\u2026', look: 'Please look at the page and finish it yourself.', send: 'Check it, tick the consent boxes and press send.', sent: 'Sent!' };
+const TURN = { google: 'Google asks if it is really you.', answers: 'Please answer the open questions: tap the orange field, then type below.', captcha: 'Your turn: solve the CAPTCHA. If it runs out of time, a new one comes by itself. Stay here.', sending: 'Everything is ready. Sending in a few seconds. Tap Stop to prevent it.', wait: 'Working\u2026', look: 'Please look at the page and finish it yourself.', send: 'Check it, tick the consent boxes and press send.', sent: 'Sent!' };
 const waiting = () => apps.filter((a) => a.status === 'approved' && !passed.has(a.id));
 const passed = new Set(); // left for later in this round
 function nextLive() { if (auto.on) { closeLive(true); return; } const [a] = waiting(); if (a) openLive(a).catch((e) => say(e.message)); else { closeLive(); say('No more forms in this round.'); } }

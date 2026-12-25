@@ -443,6 +443,11 @@ test('application forms: options, dates, files and own answers', async () => {
   const lever = ['Keine', 'Anfänger / Grundkenntnisse (A1 - A2)', 'Erweiterte Kenntnisse (B1 - B2)', 'Fortgeschritten (C1)', 'Muttersprachniveau (C2)'];
   assert.equal(pickOption('german', 'B2', lever), 2);
   assert.equal(pickOption('english', 'fluent', lever), -1);
+  const join = ['Muttersprache oder verhandlungssicher (C2)', 'Fließend (C1)', 'Gut (B2)', 'Grundkenntnisse (A1–B1)'];
+  assert.equal(pickOption('german', 'B2', join), 2);
+  assert.equal(pickOption('english', 'fluent', join), 1); // the site calls it fluent itself
+  const permits = ['Ich habe eine uneingeschränkte Arbeitserlaubnis', 'Ich habe eine befristete Arbeitserlaubnis', 'Ich habe eine arbeitgebergebundene Arbeitserlaubnis', 'Ich benötige eine Arbeitserlaubnis'];
+  assert.equal(pickOption('permit_kind', 'I have a visa or residence permit', permits), 1);
   assert.equal(pickOption('permit', 'yes', ['Ja', 'Nein']), 0);
   assert.equal(pickOption('permit', 'yes', ['Yes, EU citizen', 'Yes, with a visa', 'No']), -1);
   assert.equal(pickOption('permit', '', ['', 'Nein']), -1);
