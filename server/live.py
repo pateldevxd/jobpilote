@@ -55,13 +55,14 @@ const text = (e) => (e.value || e.textContent).replace(/\\s+/g, ' ').trim();
 const send = buttons.find((e) => /^(send|submit|absenden|abschicken|apply|bewerben|jetzt bewerben)( (now|application|my application|your application))?$|^bewerbung (jetzt )?(ab)?(senden|schicken|einreichen)$|^(jetzt )?absenden$/i.test(text(e)));
 const next = buttons.find((e) => /^(weiter|continue|next|next step|nächster schritt)$/i.test(text(e)));
 const b = fields.length ? send || next : null;
-return { need, captcha, fields: location.pathname + '|' + fields.map((e) => e.name || e.id).join(','), count: fields.length, button: b ? (b === send ? 'send' : 'next') : '',
+return { need, captcha, solved: tokens.some((e) => !!e.value), fields: location.pathname + '|' + fields.map((e) => e.name || e.id).join(','), count: fields.length, button: b ? (b === send ? 'send' : 'next') : '',
   thanks: /thank you|thanks for (applying|your)|vielen dank|danke für|application (was |has been )?(submitted|received|sent)|bewerbung (wurde |ist )?(erfolgreich |bei uns )*(gesendet|versendet|eingegangen|übermittelt|abgeschickt)/i.test(document.body ? document.body.innerText : ''),
   text: b ? text(b) : '' }; })"""
 # Middle of the button, or null when something lies over it.
 SPOT = """((want) => { const e = [...document.querySelectorAll('button,input[type=submit]')].find((x) => (x.value || x.textContent).replace(/\\s+/g, ' ').trim() === want && !x.disabled && x.getClientRects().length && !x.closest('footer'));
 if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); return top && (e === top || e.contains(top)) ? [x, y] : null; })"""
 COUNTDOWN = 5
+PUZZLE_LIFE = 110  # seconds; a CAPTCHA closes by itself after about 2 minutes, solved or not
 # Cookie banners lie over forms. Only the refusing button is pressed.
 COOKIES = """(() => { const e = [...document.querySelectorAll('button,a[role=button],[role=button]')].find((e) => /^(deny|deny all|decline|decline all|reject|reject all|reject all cookies|refuse|only necessary|necessary only|essential only|only essential( cookies)?|use necessary cookies only|ablehnen|alle ablehnen|alles ablehnen|nur (notwendige|erforderliche|essenzielle|essentielle)( cookies)?( akzeptieren| erlauben)?)$/i.test(e.textContent.trim()) && e.getClientRects().length);
 if (!e) return false; e.click(); return true; })()"""
@@ -213,7 +214,7 @@ class Live:
     def finish(self):
         """After filling in: waits for you where you are needed, presses the button when nothing is left. Runs until the form is sent."""
         pressed, had_form, last, still, go = {}, False, None, 0, 0  # pressed: page with these fields -> when, button
-        puzzle, expired = False, False  # a puzzle that nobody touched closes after about 2 minutes; the form was then not sent
+        puzzle, expired, solved, opened, closed = False, False, False, 0, 0  # a puzzle that ran out of time: the form was then not sent
         while not self.chrome.closed and not self.sent:
             time.sleep(1)
             try:
@@ -233,9 +234,13 @@ class Live:
             had_form = had_form or s["count"] > 0
             done = pressed.get(s["fields"])
             if s["captcha"]:
-                expired, puzzle = False, bool(done)
+                opened = opened or time.time()
+                expired, puzzle, solved, closed = False, bool(done), False, 0
             elif puzzle:
-                puzzle, expired = False, time.time() - self.touched > 20 and bool(done)
+                closed, solved = closed or time.time(), solved or s["solved"]
+                if time.time() - closed >= 5:  # a solved one sends the form within this time
+                    untouched, late = closed - self.touched > 20, closed - opened >= PUZZLE_LIFE
+                    puzzle, expired, opened = False, bool(done) and not solved and (untouched or late), 0
             if expired and done:
                 self.turn = "captcha"
                 if time.time() - self.seen > 5:
@@ -248,7 +253,7 @@ class Live:
             elif s["captcha"]:
                 self.turn, go = "captcha", 0
             elif done:
-                self.turn = "wait" if time.time() - done < 15 else "look"
+                self.turn = "wait" if puzzle or time.time() - done < 15 else "look"
             elif not self.auto:
                 self.turn = "send"
             elif still < 2:

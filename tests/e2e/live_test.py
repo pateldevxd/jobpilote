@@ -42,7 +42,7 @@ LATE = """<!doctype html><html lang=en><form id=f action="/sent" method=post><la
 
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
-        page = {"/late": LATE % self.server.server_port, "/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
+        page = {"/late": LATE % self.server.server_port, "/slow": LATE % self.server.server_port, "/token": (LATE % self.server.server_port).replace("box.innerHTML=''}", "box.innerHTML='<textarea hidden name=h-captcha-response>x</textarea>'}"), "/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -168,6 +168,23 @@ def late():
     wait(lambda: v.sent, "sent")
     assert len(SENT) == 1
     live.stop()
+    live.PUZZLE_LIFE = 3
+    for path, times in (("/slow", 2), ("/token", 1)):  # you were tapping when time ran out | you solved it: never press again
+        SENT.clear()
+        v = live.start({**APP, "send_url": APP["send_url"].replace("/job", path)}, lambda: me, lambda n: (n + ".pdf", b"%PDF"), https_only=False)
+        wait(lambda: v.state != "opening", "opening")
+        wait(lambda: v.ev("window.shown") == 1 and v.turn == "captcha", "puzzle after send", 30)
+        for _ in range(14):
+            v.describe()
+            if v.ev("window.shown") == 1:
+                v.do({"do": "tap", "x": 300, "y": 600})
+            time.sleep(1)
+        assert v.ev("window.shown") == times, f"{path}: pressed {v.ev('window.shown')} times"
+        assert not v.sent
+        if times == 2:
+            v.do({"do": "tap", "x": 120, "y": 330})
+            wait(lambda: v.sent, "sent after the second puzzle")
+        live.stop()
     print("late puzzle: all checks passed")
 
 

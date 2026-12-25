@@ -108,7 +108,7 @@ async function lookForCaptcha() {
   watchLive(live);
 }
 setInterval(lookForCaptcha, 5000);
-const TURN = { answers: 'Please answer the open questions: tap the orange field, then type below.', captcha: 'Your turn: solve the CAPTCHA.', sending: 'Everything is ready. Sending in a few seconds. Tap Stop to prevent it.', wait: 'Working\u2026', look: 'Please look at the page and finish it yourself.', send: 'Check it, tick the consent boxes and press send.', sent: 'Sent!' };
+const TURN = { answers: 'Please answer the open questions: tap the orange field, then type below.', captcha: 'Your turn: solve the CAPTCHA. If it runs out of time, a new one comes by itself. Stay here.', sending: 'Everything is ready. Sending in a few seconds. Tap Stop to prevent it.', wait: 'Working\u2026', look: 'Please look at the page and finish it yourself.', send: 'Check it, tick the consent boxes and press send.', sent: 'Sent!' };
 const waiting = () => apps.filter((a) => a.status === 'approved' && !passed.has(a.id));
 const passed = new Set(); // left for later in this round
 function nextLive() { if (auto.on) { closeLive(true); return; } const [a] = waiting(); if (a) openLive(a).catch((e) => say(e.message)); else { closeLive(); say('No more forms in this round.'); } }
@@ -160,7 +160,7 @@ $('lvType').onsubmit = (e) => { e.preventDefault(); const text = $('lvText').val
 $('lvBack').onclick = () => act({ do: 'key', key: 'Backspace' });
 $('lvClose').onclick = () => closeLive();
 $('lvLater').onclick = () => { if (live) passed.add(live.id); live = null; nextLive(); };
-$('lvSent').onclick = async () => { const a = live; try { await decide(a, 'sent', 'Marked as sent. Good luck!')(); live = null; nextLive(); } catch (e) { say(e.message); } };
+$('lvSent').onclick = async () => { const a = live; if (!confirm('The website has not confirmed it yet. Did you see a "thank you" page or get an email? If not, tap Cancel.')) return; try { await decide(a, 'sent', 'Marked as sent. Good luck!')(); live = null; nextLive(); } catch (e) { say(e.message); } };
 function draw(fresh) {
   $('title').textContent = TABS[tab][0]; $('hint').textContent = TABS[tab][1];
   for (const b of $('nav').children) { const t = TABS[b.dataset.tab]; b.textContent = b.dataset.tab === 'me' ? t[0] : `${t[0]} (${apps.filter((a) => t[2].includes(a.status)).length})`; b.setAttribute('aria-current', b.dataset.tab === tab); }
