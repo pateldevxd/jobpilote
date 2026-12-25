@@ -165,7 +165,7 @@ class Live:
         self.app, self.me, self.file, self.https_only = app, me, file, https_only
         self.width, self.height = max(320, min(900, width)), max(400, min(1200, height))
         self.state, self.error, self.need, self.filled, self.message = "opening", "", [], 0, ""
-        self.auto, self.on_sent, self.turn, self.sent, self.open_questions, self.send_pressed, self.seen = me()["values"].get("auto_send") == "yes", on_sent, "", False, [], False, 0
+        self.auto, self.on_sent, self.turn, self.sent, self.open_questions, self.send_pressed, self.seen, self.touched = me()["values"].get("auto_send") == "yes", on_sent, "", False, [], False, 0, 0
         self.hosts, self.used, self.page, self.brain = set(), time.time(), None, None
         self.input, self.mouse, self.at = threading.Lock(), False, (0, 0)
         self.chrome = Chrome(store.DATA / "browser", self.event)
@@ -213,6 +213,7 @@ class Live:
     def finish(self):
         """After filling in: waits for you where you are needed, presses the button when nothing is left. Runs until the form is sent."""
         pressed, had_form, last, still, go = {}, False, None, 0, 0  # pressed: page with these fields -> when, button
+        puzzle, expired = False, False  # a puzzle that nobody touched closes after about 2 minutes; the form was then not sent
         while not self.chrome.closed and not self.sent:
             time.sleep(1)
             try:
@@ -231,6 +232,17 @@ class Live:
                 return
             had_form = had_form or s["count"] > 0
             done = pressed.get(s["fields"])
+            if s["captcha"]:
+                expired, puzzle = False, bool(done)
+            elif puzzle:
+                puzzle, expired = False, time.time() - self.touched > 20 and bool(done)
+            if expired and done:
+                self.turn = "captcha"
+                if time.time() - self.seen > 5:
+                    continue  # a new puzzle comes when you are there
+                expired, done = False, None
+                del pressed[s["fields"]]
+                go = time.time() - 1
             if need:
                 self.turn, go = "answers", 0
             elif s["captcha"]:
@@ -329,7 +341,7 @@ class Live:
 
     def do(self, b):
         """One action from the phone: tap, drag (start | move | end), text or key."""
-        self.used = time.time()
+        self.used = self.touched = time.time()
         if self.state != "ready":
             raise ValueError("The form is still opening.")
         kind = b.get("do")

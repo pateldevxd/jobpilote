@@ -35,10 +35,14 @@ AUTO = """<!doctype html><html lang=en><meta name=viewport content="width=device
 <div class=h-captcha style="position:absolute;left:20px;top:300px;width:200px;height:60px"><iframe src="http://localhost:%d/box" style="width:200px;height:60px;border:0"></iframe><textarea name=h-captcha-response id=tok style="display:none"></textarea></div>
 <button style="position:absolute;left:20px;top:400px" onclick="window.clicks=(window.clicks||0)+1">Submit application</button></form><script>onmessage=(e)=>{tok.value=e.data}</script>"""
 
+# The puzzle comes after "send" and closes when nobody solves it, like a real one.
+LATE = """<!doctype html><html lang=en><form id=f action="/sent" method=post><label>Full name * <input name=n required></label><button>Submit</button></form><div id=box></div>
+<script>window.shown=0;f.onsubmit=(e)=>{e.preventDefault();window.shown++;box.innerHTML='<iframe src="http://localhost:%d/box?hcaptcha&frame=challenge" style="position:absolute;left:20px;top:300px;width:200px;height:60px;border:0"></iframe>';if(window.shown<2)setTimeout(()=>{box.innerHTML=''},4000)};onmessage=()=>f.submit()</script>"""
+
 
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
-        page = {"/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
+        page = {"/late": LATE % self.server.server_port, "/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -145,6 +149,26 @@ def automatic():
     assert len(SENT) == 1 and marked == [1] and "why=Because" in SENT[0] and "news" not in SENT[0], SENT
     live.stop()
     print("automatic round: all checks passed")
+    late()
+
+
+def late():
+    """A puzzle that closed while you were away comes back when you look, and the form is sent once."""
+    SENT.clear()
+    me = {"values": {**ME["values"], "auto_send": "yes"}, "extra": []}
+    v = live.start({**APP, "send_url": APP["send_url"].replace("/job", "/late")}, lambda: me, lambda n: (n + ".pdf", b"%PDF"), https_only=False)
+    wait(lambda: v.state != "opening", "opening")
+    wait(lambda: v.ev("window.shown") == 1 and v.turn == "captcha", "puzzle after send", 30)
+    time.sleep(9)
+    assert v.turn == "captcha" and v.ev("window.shown") == 1 and not v.ev("box.innerHTML"), "stays quiet while you are away"
+    v.describe()
+    wait(lambda: v.ev("window.shown") == 2, "new puzzle when you look")
+    time.sleep(1)
+    v.do({"do": "tap", "x": 120, "y": 330})
+    wait(lambda: v.sent, "sent")
+    assert len(SENT) == 1
+    live.stop()
+    print("late puzzle: all checks passed")
 
 
 def serve():
