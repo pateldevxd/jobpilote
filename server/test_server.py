@@ -270,6 +270,7 @@ class Autopilot(unittest.TestCase):
         """steps: seconds -> changes of the form. Returns the note and how long it ran."""
         class Form:
             state, error, turn, sent, seen, used, need, open_questions, send_pressed = "ready", "", "wait", False, 0, 0, [], ["Why us?"], False
+            taps, said = 0, ""
         v, t = Form(), [1000.0]
 
         def sleep(s):

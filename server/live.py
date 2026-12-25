@@ -86,6 +86,11 @@ const i = input(); i.files = d.files; i.dispatchEvent(new Event('input', { bubbl
 for (let n = 0; n < 28 && input(); n++) await wait(300); return input() ? 'stuck' : 'done'; })"""
 JOIN_STEPS = {"cv": "cv", "coverLetter": "letter"}
 JOIN_NEXT = """(() => { const b = [...document.querySelectorAll('button')].find((e) => /^(weiter|continue|next)$/i.test(e.textContent.trim()) && !e.disabled); if (!b) return false; b.click(); return true; })()"""
+# A message that lies over the button ("could not send, try again"): only its own close button is pressed.
+MESSAGE = """((want) => { const e = [...document.querySelectorAll('button,input[type=submit]')].find((x) => (x.value || x.textContent).replace(/\\s+/g, ' ').trim() === want && x.getClientRects().length); if (!e) return '';
+const r = e.getBoundingClientRect(); let t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (!t || e.contains(t)) return '';
+for (; t && t !== document.body && !t.contains(e); t = t.parentElement) { const b = [...t.querySelectorAll('button')].filter((x) => !x.textContent.trim() || /^(×|x|ok|close|schließen)$/i.test(x.textContent.trim())); if (b.length === 1) { const s = t.innerText.replace(/\\s+/g, ' ').slice(0, 160); b[0].click(); return s || 'message'; } }
+return ''; })"""
 CLOUDFLARE = "https://challenges.cloudflare.com/"
 COUNTDOWN = 5
 PUZZLE_LIFE = 110  # seconds; a CAPTCHA closes by itself after about 2 minutes, solved or not
@@ -199,7 +204,7 @@ class Live:
         self.hosts, self.used, self.page, self.brain = set(), time.time(), None, None
         self.input, self.mouse, self.at = threading.Lock(), False, (0, 0)
         google = store.DATA / "google-profile"  # you logged in there once yourself
-        self.google, self.join_done = google.exists(), {}
+        self.google, self.join_done, self.said, self.taps = google.exists(), {}, "", 0
         self.chrome = Chrome(google if self.google else store.DATA / "browser", self.event, keep=self.google)
         threading.Thread(target=self.open, daemon=True).start()
 
@@ -362,6 +367,11 @@ class Live:
                 with self.input:
                     spot = self.ev(f"{SPOT}({json.dumps(s['text'])})")
                     if not spot:
+                        said = self.ev(f"{MESSAGE}({json.dumps(s['text'])})")
+                        if said:
+                            self.said = said
+                            time.sleep(1)
+                            continue
                         self.turn = "look"
                         continue
                     pressed[s["fields"]] = time.time()  # never twice on the same page
@@ -441,6 +451,7 @@ class Live:
     def do(self, b):
         """One action from the phone: tap, drag (start | move | end), text or key."""
         self.used = self.touched = time.time()
+        self.taps += b.get("do") == "tap"
         if self.state != "ready":
             raise ValueError("The form is still opening.")
         kind = b.get("do")

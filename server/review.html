@@ -109,7 +109,7 @@ async function lookForCaptcha() {
   watchLive(live);
 }
 setInterval(lookForCaptcha, 5000);
-const TURN = { google: 'Google asks if it is really you.', answers: 'Please answer the open questions: tap the orange field, then type below.', captcha: 'Your turn: solve the CAPTCHA. If it runs out of time, a new one comes by itself. Stay here.', sending: 'Everything is ready. Sending in a few seconds. Tap Stop to prevent it.', wait: 'Working\u2026', look: 'Please look at the page and finish it yourself.', send: 'Check it, tick the consent boxes and press send.', sent: 'Sent!' };
+const TURN = { google: 'Google asks if it is really you.', answers: 'Please answer the open questions: tap the orange field, then type below.', captcha: 'Your turn: solve the CAPTCHA. If it runs out of time, a new one comes by itself. Stay here.', sending: 'Everything is ready. Sending in a few seconds. Tap Stop to prevent it.', wait: 'Working\u2026 please keep this open.', look: 'Please look at the page and finish it yourself.', send: 'Check it, tick the consent boxes and press send.', sent: 'Sent!' };
 const waiting = () => apps.filter((a) => a.status === 'approved' && !passed.has(a.id));
 const passed = new Set(); // left for later in this round
 function nextLive() { if (auto.on) { closeLive(true); return; } const [a] = waiting(); if (a) openLive(a).catch((e) => say(e.message)); else { closeLive(); say('No more forms in this round.'); } }

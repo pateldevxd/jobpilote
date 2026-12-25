@@ -101,7 +101,8 @@ def work_on(db, app_id, open_form, sleep=time.sleep, clock=time.time):
             return live.stop(v)
         if v.turn != turn:
             turn, since = v.turn, now
-            say(app_id, turn)
+            say(app_id, turn, f"taps {v.taps}" if v.taps else "", v.said)
+            v.said = ""
         waited = now - since
         if watched or v.state != "ready":
             continue
