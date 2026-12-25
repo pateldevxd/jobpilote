@@ -38,7 +38,7 @@ STEP = """((TICK) => { const seen = (e) => { const r = e.getBoundingClientRect()
 const label = (e) => ([...(e.labels || [])].map((l) => l.textContent).join(' ') || e.getAttribute('aria-label') || (e.parentElement || e).textContent).replace(/\\s+/g, ' ').trim();
 const need = [];
 for (const e of document.querySelectorAll('input[type=checkbox]')) {
-  const t = label(e); if (e.checked || e.disabled || !(e.required || e.getAttribute('aria-required') === 'true' || /[*✱]/.test(t)) || !(seen(e) || [...(e.labels || [])].some(seen))) continue;
+  const t = label(e); if (e.checked || e.disabled || !(e.required || e.getAttribute('aria-required') === 'true' || /[*✱]/.test(t)) || !(seen(e) || [...(e.labels || [])].some(seen) || (e.required && e.tabIndex >= 0 && !e.closest('[aria-hidden=true]') && t && seen(e.parentElement)))) continue; // the last: a drawn box over a tiny real one
   const privacy = /datenschutz|privacy|data protection|personal data|personenbezogen|gdpr|dsgvo/i.test(t) && !/newsletter|talent|marketing|future|künftig|other (jobs|positions|roles)|weitere stellen/i.test(t.replace(/(all )?data (that|which) (will be|is|are) provided in the future/i, '')); // data you send them later, not later jobs
   if (TICK && privacy) e.click(); if (!e.checked) need.push(t.slice(0, 60)); }
 // The page's own rules, as a second check besides the filler's.
