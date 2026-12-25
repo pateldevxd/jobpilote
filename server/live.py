@@ -1,8 +1,9 @@
 """One application form in a real browser on this computer, shown on your phone.
 
-The form is filled in with lib/fill.js, the same code as in the extension. CAPTCHAs, consent boxes and
-the send button are yours: the phone shows the page and passes on your taps. Nothing here solves a CAPTCHA
-or hides what the browser is. Chrome is driven through a pipe, so no debugging port is open.
+The form is filled in with lib/fill.js, the same code as in the extension. CAPTCHAs are yours: the phone
+shows the page and passes on your taps. Nothing here solves a CAPTCHA or hides what the browser is.
+With "auto_send" it also ticks the required privacy box and presses "next" and "send", each once per page,
+and only when every required question is answered. Chrome is driven through a pipe, so no debugging port is open.
 """
 import base64
 import json
@@ -31,6 +32,36 @@ if ([...document.querySelectorAll('input[type=file],input[type=email]')].some((e
 const e = [...document.querySelectorAll('a,button,[role=tab]')].find((e) => /^(application|bewerbung|jetzt bewerben|apply( now| for this job)?|bewerben|auf diese stelle bewerben|i.m interested|ich bin interessiert)$/i.test(e.textContent.trim()) && seen(e) && !(e.form && e.type === 'submit'));
 if (!e) return ''; e.removeAttribute('target'); for (const n of ['mousedown', 'mouseup']) e.dispatchEvent(new MouseEvent(n, { bubbles: true })); e.click(); return e.textContent.trim(); })()"""
 CAPTCHA = """[...document.querySelectorAll('iframe,script[src],.cf-turnstile,.h-captcha,.g-recaptcha')].some((e) => /recaptcha|[hg]-?captcha|turnstile|challenges\\.cloudflare/.test((e.src || '') + ' ' + e.className))"""
+
+# What the page needs next. Ticks required privacy boxes when TICK is true; other declarations are yours to make.
+STEP = """((TICK) => { const seen = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 3 && r.height > 3 && s.visibility !== 'hidden' && s.display !== 'none'; };
+const label = (e) => ([...(e.labels || [])].map((l) => l.textContent).join(' ') || e.getAttribute('aria-label') || (e.parentElement || e).textContent).replace(/\\s+/g, ' ').trim();
+const need = [];
+for (const e of document.querySelectorAll('input[type=checkbox]')) {
+  const t = label(e); if (e.checked || e.disabled || !(e.required || e.getAttribute('aria-required') === 'true' || /[*✱]/.test(t)) || !(seen(e) || [...(e.labels || [])].some(seen))) continue;
+  const privacy = /datenschutz|privacy|data protection|personal data|personenbezogen|gdpr|dsgvo/i.test(t) && !/newsletter|talent|marketing|future|künftig|other (jobs|positions|roles)|weitere stellen/i.test(t);
+  if (TICK && privacy) e.click(); if (!e.checked) need.push(t.slice(0, 60)); }
+// The page's own rules, as a second check besides the filler's.
+for (const e of document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]),select,textarea')) if (e.willValidate && !e.checkValidity() && (seen(e) || [...(e.labels || [])].some(seen)) && !e.closest('footer')) need.push(label(e).replace(/[*✱]/g, '').trim().slice(0, 60));
+const big = (e) => { const r = e.getBoundingClientRect(); return seen(e) && r.width > 60 && r.height > 30 && r.bottom > 0 && r.right > 0 && !e.closest('.grecaptcha-badge') && getComputedStyle(e).opacity !== '0'; };
+const frames = [...document.querySelectorAll('iframe')].filter((e) => /recaptcha|hcaptcha|challenges\\.cloudflare/.test(e.src) && big(e));
+const puzzle = frames.some((e) => /bframe|frame=challenge/.test(e.src));
+const boxes = [...document.querySelectorAll('.g-recaptcha,.h-captcha,.cf-turnstile')].filter(big);
+const tokens = [...document.querySelectorAll('[name=g-recaptcha-response],[name=h-captcha-response],[name=cf-turnstile-response]')];
+const captcha = puzzle || ((frames.length || boxes.length) && !tokens.some((e) => e.value)) ? 'todo' : '';
+const fields = [...document.querySelectorAll('input:not([type=hidden]),select,textarea')].filter((e) => (seen(e) || (e.type === 'file' && e.parentElement && seen(e.parentElement))) && !e.closest('footer') && !/captcha|turnstile/.test(e.name));
+const buttons = [...document.querySelectorAll('button,input[type=submit]')].filter((e) => seen(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && !e.closest('footer'));
+const text = (e) => (e.value || e.textContent).replace(/\\s+/g, ' ').trim();
+const send = buttons.find((e) => /^(send|submit|absenden|abschicken|apply|bewerben|jetzt bewerben)( (now|application|my application|your application))?$|^bewerbung (jetzt )?(ab)?(senden|schicken|einreichen)$|^(jetzt )?absenden$/i.test(text(e)));
+const next = buttons.find((e) => /^(weiter|continue|next|next step|nächster schritt)$/i.test(text(e)));
+const b = fields.length ? send || next : null;
+return { need, captcha, fields: location.pathname + '|' + fields.map((e) => e.name || e.id).join(','), count: fields.length, button: b ? (b === send ? 'send' : 'next') : '',
+  thanks: /thank you|thanks for (applying|your)|vielen dank|danke für|application (was |has been )?(submitted|received|sent)|bewerbung (wurde |ist )?(erfolgreich |bei uns )*(gesendet|versendet|eingegangen|übermittelt|abgeschickt)/i.test(document.body ? document.body.innerText : ''),
+  text: b ? text(b) : '' }; })"""
+# Middle of the button, or null when something lies over it.
+SPOT = """((want) => { const e = [...document.querySelectorAll('button,input[type=submit]')].find((x) => (x.value || x.textContent).replace(/\\s+/g, ' ').trim() === want && !x.disabled && x.getClientRects().length && !x.closest('footer'));
+if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); return top && (e === top || e.contains(top)) ? [x, y] : null; })"""
+COUNTDOWN = 5
 
 
 class Chrome:
@@ -127,10 +158,11 @@ def fill_js():
 class Live:
     """app: {id, title, company, send_url, heard, lang}. me() -> your details. file(name) -> (file name, bytes)"""
 
-    def __init__(self, app, me, file, width=390, height=700, https_only=True):
+    def __init__(self, app, me, file, width=390, height=700, https_only=True, on_sent=lambda: None):
         self.app, self.me, self.file, self.https_only = app, me, file, https_only
         self.width, self.height = max(320, min(900, width)), max(400, min(1200, height))
         self.state, self.error, self.need, self.filled, self.message = "opening", "", [], 0, ""
+        self.auto, self.on_sent, self.turn, self.sent, self.open_questions = me()["values"].get("auto_send") == "yes", on_sent, "", False, []
         self.hosts, self.used, self.page, self.brain = set(), time.time(), None, None
         self.input, self.mouse, self.at = threading.Lock(), False, (0, 0)
         self.chrome = Chrome(store.DATA / "browser", self.event)
@@ -169,9 +201,57 @@ class Live:
                     break
             time.sleep(2)
             self.state = "ready"
+            self.finish()
         except Exception as e:
             self.state, self.error = "error", str(e) if isinstance(e, ValueError) else "The form could not be opened."
             print("LIVE", type(e).__name__, file=sys.stderr)
+
+    def finish(self):
+        """After filling in: waits for you where you are needed, presses the button when nothing is left. Runs until the form is sent."""
+        pressed, had_form, last, still, go = {}, False, None, 0, 0  # pressed: page with these fields -> when, button
+        while not self.chrome.closed and not self.sent:
+            time.sleep(1)
+            try:
+                s = self.ev(f"{STEP}({json.dumps(self.auto)})")
+            except ValueError:
+                last = None  # between two pages
+                continue
+            need = list(dict.fromkeys(self.need + s["need"])) if s["count"] else []
+            self.open_questions = need
+            now = (s["fields"], need, s["captcha"], s["button"], self.filled)
+            still, last = (still + 1 if now == last else 0), now
+            if had_form and s["thanks"] and not s["count"]:
+                self.sent, self.turn = True, "sent"
+                self.on_sent()
+                return
+            had_form = had_form or s["count"] > 0
+            done = pressed.get(s["fields"])
+            if need:
+                self.turn, go = "answers", 0
+            elif s["captcha"]:
+                self.turn, go = "captcha", 0
+            elif done:
+                self.turn = "wait" if time.time() - done < 15 else "look"
+            elif not self.auto:
+                self.turn = "send"
+            elif still < 2:
+                self.turn = "wait"
+            elif not s["button"]:
+                self.turn = "look" if still > 8 else "wait"
+            else:
+                go = go or time.time() + (COUNTDOWN if s["button"] == "send" else 0)
+                self.turn = "sending" if s["button"] == "send" else "wait"
+                if time.time() < go:
+                    continue
+                go = 0
+                with self.input:
+                    spot = self.ev(f"{SPOT}({json.dumps(s['text'])})")
+                    if not spot:
+                        self.turn = "look"
+                        continue
+                    pressed[s["fields"]] = time.time()  # never twice on the same page
+                    for name in ("mousePressed", "mouseReleased"):
+                        self.chrome.send("Input.dispatchMouseEvent", {"type": name, "x": spot[0], "y": spot[1], "button": "left", "clickCount": 1}, self.page)
 
     def event(self, m):
         p, kind = m.get("params", {}), m.get("method")
@@ -179,8 +259,10 @@ class Live:
             return
         if kind == "Runtime.bindingCalled" and p["name"] == "jobpilotAsk":
             threading.Thread(target=self.answer, args=(p["payload"], p["executionContextId"]), daemon=True).start()
-        elif kind == "Page.frameNavigated" and not p["frame"].get("parentId") and self.state == "opening":
-            self.hosts.add(urlsplit(p["frame"]["url"]).hostname)
+        elif kind == "Page.frameNavigated" and not p["frame"].get("parentId"):
+            self.need = []
+            if self.state == "opening":
+                self.hosts.add(urlsplit(p["frame"]["url"]).hostname)
         elif kind == "Page.javascriptDialogOpening":
             self.message = p.get("message", "")[:300]
             threading.Thread(target=self.quiet, args=("Page.handleJavaScriptDialog", {"accept": p.get("type") in ("alert", "beforeunload")}), daemon=True).start()
@@ -230,8 +312,8 @@ class Live:
                     captcha = bool(self.ev(CAPTCHA))
                 except ValueError:
                     pass  # between two pages
-        return {"id": self.app["id"], "title": self.app["title"], "company": self.app["company"], "state": self.state, "error": self.error, "need": self.need,
-                "filled": self.filled, "captcha": captcha, "message": self.message, "width": self.width, "height": self.height}
+        return {"id": self.app["id"], "title": self.app["title"], "company": self.app["company"], "state": self.state, "error": self.error, "need": self.open_questions or self.need,
+                "filled": self.filled, "captcha": captcha, "message": self.message, "turn": self.turn, "sent": self.sent, "auto": self.auto, "width": self.width, "height": self.height}
 
     def shot(self):
         self.used = time.time()

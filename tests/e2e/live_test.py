@@ -28,9 +28,17 @@ FORM = """<!doctype html><html lang=en><meta name=viewport content="width=device
 BOX = "<!doctype html><body style='margin:0;background:#ddd'><button style='width:200px;height:60px' onclick=\"parent.postMessage('yes','*');this.textContent='ok'\">I am human</button>"
 
 
+STEP1 = "<!doctype html><html lang=en><form action=/auto><label>Email * <input type=email name=e required></label><button>Continue</button><button type=button>Continue with Google</button></form>"
+AUTO = """<!doctype html><html lang=en><meta name=viewport content="width=device-width"><body style="margin:0"><form id=f action="/sent" method=post><label>Full name * <input name=n required></label><br>
+<label>Why us? * <input id=why name=why required></label><br><label><input type=checkbox id=terms name=terms required> I accept the privacy policy</label><br><label><input type=checkbox id=age required> I am over 18 *</label><br>
+<label><input type=checkbox id=news name=news> Newsletter and privacy</label>
+<div class=h-captcha style="position:absolute;left:20px;top:300px;width:200px;height:60px"><iframe src="http://localhost:%d/box" style="width:200px;height:60px;border:0"></iframe><textarea name=h-captcha-response id=tok style="display:none"></textarea></div>
+<button style="position:absolute;left:20px;top:400px" onclick="window.clicks=(window.clicks||0)+1">Submit application</button></form><script>onmessage=(e)=>{tok.value=e.data}</script>"""
+
+
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
-        page = {"/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path, "")
+        page = {"/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -108,6 +116,34 @@ def main():
     live.stop()
     assert v.chrome.proc.poll() is not None and not (live.store.DATA / "browser").exists() and live.current() is None
     print("phone view: all checks passed")
+    automatic()
+
+
+def automatic():
+    """You only solve the CAPTCHA (and answer what is unknown). The rest happens alone, once."""
+    SENT.clear()
+    marked = []
+    me = {"values": {**ME["values"], "auto_send": "yes"}, "extra": []}
+    v = live.start({**APP, "send_url": APP["send_url"].replace("/job", "/step1")}, lambda: me, lambda n: (n + ".pdf", b"%PDF"), https_only=False, on_sent=lambda: marked.append(1))
+    wait(lambda: v.turn == "answers", "unknown required question stops it")
+    assert v.ev("location.pathname") == "/auto" and v.ev("[terms.checked, news.checked]") == [True, False], "privacy box only"
+    assert "I am over 18 *" in v.describe()["need"] + v.ev(live.STEP + "(true)")["need"]
+    time.sleep(3)
+    assert not SENT and not v.ev("window.clicks || 0")
+    v.ev("age.click()")
+    x, y = v.ev("(() => { const r = why.getBoundingClientRect(); return [r.x + 20, r.y + r.height / 2]; })()")
+    v.do({"do": "tap", "x": x, "y": y})
+    v.do({"do": "text", "text": "Because"})
+    wait(lambda: v.turn == "captcha", "waits for the CAPTCHA")
+    time.sleep(7)
+    assert not SENT and not v.ev("window.clicks || 0"), "sent without the CAPTCHA"
+    v.do({"do": "tap", "x": 120, "y": 330})
+    wait(lambda: v.turn == "sending", "countdown")
+    assert not SENT
+    wait(lambda: v.sent, "sent and recognised")
+    assert len(SENT) == 1 and marked == [1] and "why=Because" in SENT[0] and "news" not in SENT[0], SENT
+    live.stop()
+    print("automatic round: all checks passed")
 
 
 def serve():
@@ -122,7 +158,7 @@ def serve():
     with db:
         db.execute("UPDATE applications SET status='approved', lang='en', made_at=1")
     real = live.start
-    live.start = lambda a, me, file, *size: real({**APP, "id": a["id"]}, lambda: ME, lambda n: (n + ".pdf", b"%PDF"), *size, https_only=False)
+    live.start = lambda a, me, file, *size, **k: real({**APP, "send_url": APP["send_url"].replace("/job", os.environ.get("FORM", "/job")), "id": a["id"]}, lambda: {**ME, "values": {**ME["values"], "auto_send": os.environ.get("AUTO", "")}}, lambda n: (n + ".pdf", b"%PDF"), *size, https_only=False, **k)
     server = api.make_server("127.0.0.1", 0, "tok")
     print(f"http://127.0.0.1:{server.server_port}", flush=True)
     threading.Thread(target=lambda: (wait(lambda: SENT, "sending", 60), print("SENT", SENT, flush=True)), daemon=True).start()

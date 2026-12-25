@@ -171,6 +171,14 @@ def applications_decide(db, _q, b):
     return {"changed": store.decide_application(db, b["id"], b.get("decision"))}
 
 
+def mark_sent(app_id):
+    db = store.connect()
+    try:
+        store.decide_application(db, app_id, "sent")
+    finally:
+        db.close()
+
+
 def live_start(db, _q, b):
     a = next((x for x in applications(db, {}, {})["applications"] if x["id"] == b.get("id")), None)
     if not a or a["status"] != "approved":
@@ -179,7 +187,7 @@ def live_start(db, _q, b):
         raise ValueError("This application has no form address.")
     a["heard"] = "Arbeitnow" if a["source"] == "arbeitnow" else "Company career page"
     size = [b.get(k) if isinstance(b.get(k), int) else d for k, d in (("width", 390), ("height", 700))]
-    live.start(a, answers.load, lambda n: (a[n + "_url"].rsplit("/", 1)[1], pdf_path(str(a["id"]), n).read_bytes()), *size)
+    live.start(a, answers.load, lambda n: (a[n + "_url"].rsplit("/", 1)[1], pdf_path(str(a["id"]), n).read_bytes()), *size, on_sent=lambda: mark_sent(a["id"]))
     return live_state()
 
 

@@ -68,6 +68,6 @@
 ## Forms on the phone
 
 - **Fill in the form** in the phone app opens the form of an accepted application in Chrome on the job server (`server/live.py`), fills it in with `lib/fill.js` and shows the page on the phone. Taps, scrolling and typing are passed on.
-- CAPTCHAs, consent boxes and the send button are pressed by you on that picture. Nothing solves a CAPTCHA, and the browser does not hide what it is, so a site may refuse it: then use the laptop.
+- You solve the CAPTCHA on that picture. With "After the CAPTCHA: ..." set to yes in My info, the required privacy box, "next" and "send" are pressed for you: only when every required question is answered, once per page, with 5 seconds to stop. Newsletter, talent-pool and other declarations stay yours. The job is marked as sent when the page says thank you. **Start all forms** goes through the accepted ones. Nothing solves a CAPTCHA, and the browser does not hide what it is, so a site may refuse it: then use the laptop.
 - One form at a time; the browser profile is deleted afterwards, and the browser closes after 10 minutes without use. The API service may use up to 1.8 GB for it.
 - Test: `python3 tests/e2e/live_test.py` (needs Chrome; made-up form with a frame of another site in place of a CAPTCHA). Forms inside a frame of another site are not filled in.

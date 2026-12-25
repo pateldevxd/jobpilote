@@ -60,10 +60,11 @@ FIELDS = [
     ("achievement", "Something impressive you built (English)", "textarea", "In your own words", ""),
     ("achievement_de", "Something impressive you built (German)", "textarea", "In your own words", ""),
     ("ai_tools", "How do you use AI tools? Give an example (English)", "textarea", "In your own words", ""),
+    ("auto_send", "After the CAPTCHA: tick the required privacy box and press send for me?", YES_NO, "Automation", "Only for applications you accepted, and only when every required question is answered"),
 ]
 KINDS = {f[0]: f[2] for f in FIELDS}
 OPTIONAL = {"github", "website", "permit_note", "permit_until", "start", "birth_place", "birth_country", "gender", "salary_month", "salary_year", "notice", "duration", "office", "relocate", "last_employer", "last_job",
-            "strength", "strength_de", "achievement", "achievement_de", "ai_tools"}
+            "strength", "strength_de", "achievement", "achievement_de", "ai_tools", "auto_send"}
 SHAPES = {"date": r"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])", "month": r"\d{4}-(0[1-9]|1[0-2])", "number": r"\d{1,6}([.,]\d{1,2})?"}
 
 
@@ -127,4 +128,4 @@ def describe():
 def to_copy():
     """-> {label: value} for the copy buttons on the phone."""
     me = load()
-    return {**{label: me["values"][k] for k, label, *_ in FIELDS if me["values"][k]}, **{x["question"]: x["answer"] for x in me["extra"]}}
+    return {**{label: me["values"][k] for k, label, *_ in FIELDS if me["values"][k] and k != "auto_send"}, **{x["question"]: x["answer"] for x in me["extra"]}}
