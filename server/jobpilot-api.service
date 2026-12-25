@@ -7,8 +7,9 @@ StartLimitIntervalSec=0
 ExecStart=/bin/sh -c 'JOBPILOT_HOST=$(tailscale ip -4) && export JOBPILOT_HOST && exec /usr/bin/python3 -u %h/jobpilot/api.py'
 Restart=always
 RestartSec=10
-# Room for LaTeX, which the API starts when you ask for a CV
-MemoryMax=800M
+# Room for LaTeX and for the browser that shows a form on your phone
+MemoryMax=1800M
+OOMPolicy=continue
 KillMode=process
 
 [Install]

@@ -61,6 +61,13 @@
 - **Open and fill** opens the form of an approved application. `lib/fill.js` fills in what it knows, attaches CV and letter, and follows later steps for 15 minutes. It never overwrites your text, ticks a consent box, touches a CAPTCHA or presses send. Required questions it cannot answer get an orange frame.
 - It fills by itself on JOIN, Recruitee, Personio, Ashby, Lever, Greenhouse, SmartRecruiters and Arbeitnow after you allow these sites once. Elsewhere click the DorkPilot icon on the form, or press Alt+Shift+F.
 - Tested in the browser with a local test form, and offline with saved copies of three Recruitee forms, one Lever form and one Arbeitnow page. **Not tested on a live form**, and JOIN, Personio, Ashby, Greenhouse and SmartRecruiters forms are not tested at all. The permission question, icon click and shortcut cannot be driven in headless Chrome.
-- Custom drop-down lists that are not a normal `<select>` are left to you. The iPhone cannot fill forms: it has copy buttons.
+- Custom drop-down lists that are not a normal `<select>` are left to you. On the iPhone use the phone view below.
 - Fields and rules come from 30 application forms read once on 2026-12-25 (nothing typed or sent): 5 Greenhouse (official questions API), 4 Lever, 4 Ashby + 1 through Arbeitnow, 3 Personio, 3 Recruitee, 8 JOIN and 2 SmartRecruiters. JOIN shows only the email step before you continue, and SmartRecruiters showed no fields, so their questions are still unknown. The filler's matching was checked against these questions; it has not filled a live form.
 - Left to you: consent boxes, disability, export-control and multiple-choice questions, "why this company", grade transcripts and work certificates.
+
+## Forms on the phone
+
+- **Fill in the form** in the phone app opens the form of an accepted application in Chrome on the job server (`server/live.py`), fills it in with `lib/fill.js` and shows the page on the phone. Taps, scrolling and typing are passed on.
+- CAPTCHAs, consent boxes and the send button are pressed by you on that picture. Nothing solves a CAPTCHA, and the browser does not hide what it is, so a site may refuse it: then use the laptop.
+- One form at a time; the browser profile is deleted afterwards, and the browser closes after 10 minutes without use. The API service may use up to 1.8 GB for it.
+- Test: `python3 tests/e2e/live_test.py` (needs Chrome; made-up form with a frame of another site in place of a CAPTCHA). Forms inside a frame of another site are not filled in.

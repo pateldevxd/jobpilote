@@ -18,12 +18,17 @@ input,select,textarea{font:inherit;width:100%;min-height:46px;padding:12px;borde
 nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
 label{display:block;margin-top:8px}summary{padding:12px 0;font-weight:500}.need{border:2px solid #d97706}
 nav button{flex:1;font-size:15px;padding:8px 4px;max-width:220px;background:none;color:var(--dim)}nav button[aria-current=true]{background:var(--soft);color:inherit;font-weight:700}
-#msg{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;padding:12px 14px;border-radius:10px;background:#111827;color:#fff;text-align:center}
+#live{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}#live header,#live footer{padding:8px 10px}#live .bar{display:flex;gap:8px}#live .bar>*{flex:1;margin:0}#live .bar>.small{flex:0 0 auto}
+#view{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;background:#0003}#shot{height:100%;max-width:100%;object-fit:contain;object-position:top;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#msg{z-index:9;position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;padding:12px 14px;border-radius:10px;background:#111827;color:#fff;text-align:center}
 </style></head><body><main>
 <h1 id="title">Jobpilot</h1><p id="hint" class="dim"></p>
 <form id="login" hidden><label>Token<input id="token" type="password" autocomplete="off" required></label><button class="yes" style="width:100%">Open</button></form>
 <div id="list"></div></main>
 <nav id="nav" hidden><button data-tab="check"></button><button data-tab="send"></button><button data-tab="done"></button><button data-tab="me"></button></nav>
+<section id="live" hidden><header><div class="bar"><strong id="lvTitle"></strong><button id="lvClose" type="button" class="small">Close</button></div><p id="lvHint" class="dim"></p></header>
+<div id="view"><img id="shot" alt="The application form" draggable="false" hidden></div>
+<footer><form id="lvType" class="bar"><input id="lvText" placeholder="Tap a field above, then type here" autocomplete="off"><button class="small">Type</button><button id="lvBack" type="button" class="small" aria-label="Delete one letter">⌫</button></form><div class="bar"><button id="lvSent" type="button" class="yes">I sent it</button></div></footer></section>
 <div id="msg" role="status" hidden></div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -51,11 +56,13 @@ function card(a) {
   const top = [el('h2', { textContent: a.title }), el('p', { className: 'dim', textContent: [a.company, a.location, a.open ? '' : 'no longer online'].filter(Boolean).join(' · ') }), a.note && el('p', { className: 'dim', textContent: a.note })];
   if (a.status === 'queued') return el('article', {}, ...top, el('p', { className: 'dim', textContent: 'The CV is being written\u2026' }));
   if (a.status === 'ready' || a.status === 'failed') return el('article', {}, ...top, docs, row(link(a.url, 'Read the job ad', 'wide'), a.status === 'ready' && button('Accept', decide(a, 'approved', 'Accepted. It is under Send now.'), 'yes'), button('Skip', decide(a, 'skipped', 'Skipped.'), a.status === 'ready' ? '' : 'wide')));
-  if (a.status === 'approved') return el('article', {}, ...top,
+  if (a.status === 'approved') return el('article', {}, ...top, row(button('Fill in the form', () => openLive(a), 'yes wide')),
+    el('p', { className: 'dim', textContent: 'Your information, CV and letter are filled in. You solve the CAPTCHA, tick the consent boxes and press send.' }),
+    el('details', {}, el('summary', { textContent: 'Do it by hand instead' }),
     el('h3', { textContent: '1. Save both files' }), el('p', { className: 'dim', textContent: 'Open each one, tap Share, then \u201cSave to Files\u201d.' }), docs,
     el('h3', { textContent: '2. Open the form and apply' }), row(link(a.send_url, 'Open application form', 'yes wide')),
-    el('h3', { textContent: 'Tap to copy' }), ...copies(),
-    el('h3', { textContent: '3. After you sent it' }), row(button('I sent it', decide(a, 'sent', 'Marked as sent. Good luck!'), 'yes'), button('Back to Check', decide(a, 'ready', 'Moved back.'))));
+    el('h3', { textContent: 'Tap to copy' }), ...copies()),
+    el('h3', { textContent: 'After you sent it' }), row(button('I sent it', decide(a, 'sent', 'Marked as sent. Good luck!'), 'yes'), button('Back to Check', decide(a, 'ready', 'Moved back.'))));
   return el('article', {}, ...top, row(el('p', { className: 'dim', textContent: a.status === 'sent' ? 'Sent' : 'Skipped' }), a.status === 'skipped' && a.lang && button('Undo', decide(a, 'ready', 'Moved back to Check.'))), docs);
 }
 const MAIN = ['First name', 'Last name', 'Email', 'Phone', 'City', 'LinkedIn'];
@@ -88,6 +95,54 @@ function infoForm() {
   };
   return form;
 }
+// ---------- the form in the browser on the job server ----------
+let live = null, liveInfo = null;
+async function openLive(a) {
+  live = a; liveInfo = null;
+  $('lvTitle').textContent = a.company; $('lvHint').textContent = 'Opening the form and filling it in\u2026 about 10 seconds.';
+  $('shot').hidden = true; $('live').hidden = false; $('lvText').value = '';
+  const width = Math.min(500, innerWidth), v = $('view').getBoundingClientRect();
+  try { liveInfo = await api('/live/start', { id: a.id, width, height: Math.round(v.height * width / v.width) }); } catch (e) { closeLive(); throw e; }
+  watchLive(a);
+}
+async function watchLive(a) {
+  for (let n = 0; live === a; n++) {
+    if (document.hidden) { await new Promise((r) => setTimeout(r, 500)); continue; }
+    try {
+      if (n % 4 === 0) {
+        const s = await api('/live');
+        if (live !== a) return;
+        if (s.state === 'closed') { closeLive(); return say('The form was closed after a pause. Open it again.'); }
+        liveInfo = s;
+        $('lvHint').textContent = s.error || (s.state === 'opening' ? 'Opening the form and filling it in\u2026' : [`${s.filled} fields filled in.`, s.need.length && `Still open: ${s.need.slice(0, 3).join(', ')}${s.need.length > 3 ? ` and ${s.need.length - 3} more` : ''}.`, s.captcha && 'This page has a CAPTCHA: tap it when it appears.', s.message].filter(Boolean).join(' '));
+      }
+      const r = await fetch('/live/shot', { headers: { Authorization: 'Bearer ' + token } });
+      if (r.ok && live === a) { const old = $('shot').src; $('shot').src = URL.createObjectURL(await r.blob()); $('shot').hidden = false; if (old) URL.revokeObjectURL(old); }
+    } catch (e) { $('lvHint').textContent = e.message; await new Promise((r) => setTimeout(r, 1500)); }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+function closeLive() { if (live) api('/live/stop', {}).catch(() => {}); live = null; $('live').hidden = true; }
+let line = Promise.resolve(); // actions arrive in the order you made them
+const act = (body) => { line = line.then(() => live && api('/live/do', body)).catch((e) => say(e.message)); return line; };
+const at = (e) => { const r = $('shot').getBoundingClientRect(); const k = Math.min(r.width / liveInfo.width, r.height / liveInfo.height); const left = r.left + (r.width - liveInfo.width * k) / 2;
+  return { x: Math.max(0, Math.min(liveInfo.width, (e.clientX - left) / k)), y: Math.max(0, Math.min(liveInfo.height, (e.clientY - r.top) / k)) }; };
+let press = null; // a short touch is a tap; a moving one is passed on as it happens (scrolling, puzzle sliders)
+$('shot').onpointerdown = (e) => { if (press || !liveInfo) return; e.preventDefault(); $('shot').setPointerCapture(e.pointerId); press = { id: e.pointerId, from: at(e), x: e.clientX, y: e.clientY, moving: false, last: 0 }; };
+$('shot').onpointermove = (e) => {
+  if (!press || e.pointerId !== press.id) return;
+  if (!press.moving) { if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return; press.moving = true; act({ do: 'start', ...press.from }); }
+  if (e.timeStamp - press.last > 60) { press.last = e.timeStamp; act({ do: 'move', ...at(e) }); }
+};
+$('shot').onpointerup = $('shot').onpointercancel = (e) => {
+  if (!press || e.pointerId !== press.id) return;
+  if (press.moving) { act({ do: 'move', ...at(e) }); act({ do: 'end' }); } else if (e.type === 'pointerup') act({ do: 'tap', ...press.from });
+  press = null;
+};
+$('lvType').onsubmit = (e) => { e.preventDefault(); const text = $('lvText').value; $('lvText').value = ''; act(text ? { do: 'text', text } : { do: 'key', key: 'Enter' }); };
+$('lvBack').onclick = () => act({ do: 'key', key: 'Backspace' });
+$('lvClose').onclick = closeLive;
+$('lvSent').onclick = async () => { const a = live; try { await decide(a, 'sent', 'Marked as sent. Good luck!')(); closeLive(); } catch (e) { say(e.message); } };
 function draw(fresh) {
   $('title').textContent = TABS[tab][0]; $('hint').textContent = TABS[tab][1];
   for (const b of $('nav').children) { const t = TABS[b.dataset.tab]; b.textContent = b.dataset.tab === 'me' ? t[0] : `${t[0]} (${apps.filter((a) => t[2].includes(a.status)).length})`; b.setAttribute('aria-current', b.dataset.tab === tab); }

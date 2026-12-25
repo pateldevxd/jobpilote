@@ -6,7 +6,7 @@ target=$1
 cd "$(dirname "$0")"
 python3 -B -m unittest -q
 ssh "$target" 'mkdir -p ~/jobpilot ~/.config/systemd/user'
-scp -q ./*.py companies.json review.html icon.png "$target:jobpilot/"
+scp -q ./*.py ../lib/fill.js companies.json review.html icon.png "$target:jobpilot/"
 scp -q jobpilot.service jobpilot.timer jobpilot-api.service "$target:.config/systemd/user/"
 if [ -d private ]; then # your CV facts and photo
   ssh "$target" 'mkdir -p -m 700 ~/jobpilot-data'

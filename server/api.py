@@ -16,6 +16,9 @@ Every request except the first two lines needs "Authorization: Bearer <token>". 
   POST /applications/decide {id, decision}    approved | skipped | sent | ready
   GET  /me                          your details for application forms, with the list of fields
   POST /me {values, extra}          save them
+  POST /live/start {id, width, height}    open and fill in the form of an accepted application in the browser here
+  GET  /live, /live/shot            its state, a picture of it (JPEG)
+  POST /live/do {do: tap | start | move | end | text | key, ...}, /live/stop
 """
 import base64
 import fcntl
@@ -36,6 +39,7 @@ from urllib.parse import parse_qs, urlsplit
 import answers
 import documents
 import feeds as F
+import live
 import store
 
 MAX_BODY = 1024 * 1024
@@ -167,12 +171,42 @@ def applications_decide(db, _q, b):
     return {"changed": store.decide_application(db, b["id"], b.get("decision"))}
 
 
+def live_start(db, _q, b):
+    a = next((x for x in applications(db, {}, {})["applications"] if x["id"] == b.get("id")), None)
+    if not a or a["status"] != "approved":
+        raise ValueError("Accept this application first.")
+    if not a["send_url"].startswith("https://"):
+        raise ValueError("This application has no form address.")
+    a["heard"] = "Arbeitnow" if a["source"] == "arbeitnow" else "Company career page"
+    size = [b.get(k) if isinstance(b.get(k), int) else d for k, d in (("width", 390), ("height", 700))]
+    live.start(a, answers.load, lambda n: (a[n + "_url"].rsplit("/", 1)[1], pdf_path(str(a["id"]), n).read_bytes()), *size)
+    return live_state()
+
+
+def live_state(*_):
+    now = live.current()
+    return now.describe() if now else {"state": "closed"}
+
+
+def live_do(_db, _q, b):
+    now = live.current()
+    if not now:
+        raise ValueError("The form was closed. Open it again.")
+    return now.do(b)
+
+
+def live_stop(*_):
+    live.stop()
+    return {"state": "closed"}
+
+
 def me_save(_db, _q, b):
     answers.save(b.get("values"), b.get("extra"))
     return answers.describe()
 
 
 ROUTES = {("GET", "/me"): lambda *_: answers.describe(), ("POST", "/me"): me_save,
+          ("POST", "/live/start"): live_start, ("GET", "/live"): live_state, ("POST", "/live/do"): live_do, ("POST", "/live/stop"): live_stop,
           ("GET", "/status"): status, ("GET", "/jobs"): jobs, ("POST", "/jobs/status"): jobs_status, ("GET", "/feeds"): feeds,
           ("POST", "/feeds/add"): feeds_add, ("POST", "/feeds/enable"): feeds_enable, ("POST", "/run"): lambda *_: start_run(),
           ("GET", "/applications"): applications, ("GET", "/applications/file"): applications_file,
@@ -205,7 +239,7 @@ def make_server(host, port, token, connect=store.connect):
             here = Path(__file__).parent
             if self.path == "/":
                 self.send_file(here / "review.html", "text/html; charset=utf-8", (("X-Frame-Options", "DENY"), ("Content-Security-Policy",
-                    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'")))
+                    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'")))
                 return True
             if self.path == "/icon.png":
                 self.send_file(here / "icon.png", "image/png")
@@ -221,6 +255,20 @@ def make_server(host, port, token, connect=store.connect):
                 self.send_file(path, "application/pdf", (("Content-Disposition", f'inline; filename="{shown}"'),))
             return True
 
+        def send_picture(self):
+            try:
+                now = live.current()
+                if not now:
+                    raise ValueError("The form was closed. Open it again.")
+                body = now.shot()
+            except ValueError as e:
+                return self.reply(400, {"error": str(e)})
+            self.send_response(200)
+            for k, v in (("Content-Type", "image/jpeg"), ("Content-Length", str(len(body))), ("Cache-Control", "no-store")):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
         def handle_request(self):
             if self.command == "GET" and self.public():
                 return
@@ -229,6 +277,8 @@ def make_server(host, port, token, connect=store.connect):
                 self.close_connection = True
                 return self.reply(401, {"error": "wrong or missing token"})
             url = urlsplit(self.path)
+            if self.command == "GET" and url.path == "/live/shot":
+                return self.send_picture()
             route = ROUTES.get((self.command, url.path))
             if not route:
                 return self.reply(404, {"error": "not found"})

@@ -1,0 +1,316 @@
+"""One application form in a real browser on this computer, shown on your phone.
+
+The form is filled in with lib/fill.js, the same code as in the extension. CAPTCHAs, consent boxes and
+the send button are yours: the phone shows the page and passes on your taps. Nothing here solves a CAPTCHA
+or hides what the browser is. Chrome is driven through a pipe, so no debugging port is open.
+"""
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import store
+
+IDLE_SECONDS = 600
+WORLD = "jobpilot"
+# Runs in every page, in a world of its own that the site cannot see.
+BRIDGE = """(() => { if (window.top !== window) return; let n = 0; const wait = {};
+window.chrome = { runtime: { sendMessage: (m) => new Promise((r) => { wait[++n] = r; jobpilotAsk(JSON.stringify({ n, m })); }) } };
+globalThis.jobpilotAnswer = (i, r) => { if (wait[i]) wait[i](r); delete wait[i]; };
+const go = () => (%s)(true); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })()"""
+# The form is often behind an "Apply" button or tab. Never a submit button.
+OPEN_FORM = """(() => { const seen = (e) => e.getClientRects().length > 0;
+if ([...document.querySelectorAll('input[type=file],input[type=email]')].some((e) => (seen(e) || seen(e.parentElement)) && !e.closest('footer'))) return '';
+const e = [...document.querySelectorAll('a,button,[role=tab]')].find((e) => /^(application|bewerbung|jetzt bewerben|apply( now| for this job)?|bewerben|auf diese stelle bewerben|i.m interested|ich bin interessiert)$/i.test(e.textContent.trim()) && seen(e) && !(e.form && e.type === 'submit'));
+if (!e) return ''; e.removeAttribute('target'); for (const n of ['mousedown', 'mouseup']) e.dispatchEvent(new MouseEvent(n, { bubbles: true })); e.click(); return e.textContent.trim(); })()"""
+CAPTCHA = """[...document.querySelectorAll('iframe,script[src],.cf-turnstile,.h-captcha,.g-recaptcha')].some((e) => /recaptcha|[hg]-?captcha|turnstile|challenges\\.cloudflare/.test((e.src || '') + ' ' + e.className))"""
+
+
+class Chrome:
+    """Chrome's DevTools protocol over a pipe."""
+
+    def __init__(self, folder, on_event):
+        path = os.environ.get("CHROME_PATH") or shutil.which("google-chrome") or shutil.which("chromium")
+        if not path:
+            raise ValueError("Chrome is not installed on the job server")
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(mode=0o700, parents=True)
+        to_r, to_w = os.pipe()
+        from_r, from_w = os.pipe()
+        for fd in (to_r, from_w):
+            os.set_inheritable(fd, True)
+        self.proc = subprocess.Popen(["bash", "-c", f'exec "$@" 3<&{to_r} 4>&{from_w}', "chrome", path, "--headless=new", "--remote-debugging-pipe", f"--user-data-dir={folder}",
+                                      "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-gpu", "--force-device-scale-factor=2", "--renderer-process-limit=4", "about:blank"],
+                                     pass_fds=(to_r, from_w), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os.close(to_r)
+        os.close(from_w)
+        self.w, self.r = os.fdopen(to_w, "wb", buffering=0), os.fdopen(from_r, "rb")
+        self.folder, self.on_event = folder, on_event
+        self.lock, self.n, self.waiting, self.closed = threading.Lock(), 0, {}, False
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        buf = b""
+        while True:
+            try:
+                data = self.r.read1(1 << 20)
+            except (OSError, ValueError):
+                data = b""
+            if not data:
+                break
+            *full, buf = (buf + data).split(b"\0")
+            for raw in full:
+                m = json.loads(raw)
+                if "id" in m:
+                    w = self.waiting.pop(m["id"], None)
+                    if w:
+                        w[1] = m
+                        w[0].set()
+                else:
+                    self.on_event(m)
+        self.closed = True
+        for w in list(self.waiting.values()):
+            w[0].set()
+
+    def send(self, method, params=None, session=None, timeout=20):
+        w = [threading.Event(), None]
+        with self.lock:
+            if self.closed:
+                raise ValueError("The browser was closed. Open the form again.")
+            self.n += 1
+            n = self.n
+            self.waiting[n] = w
+            data = json.dumps({"id": n, "method": method, "params": params or {}, **({"sessionId": session} if session else {})}).encode() + b"\0"
+            try:
+                while data:
+                    data = data[self.w.write(data):]
+            except OSError:
+                self.closed = True
+                raise ValueError("The browser was closed. Open the form again.") from None
+        w[0].wait(timeout)
+        self.waiting.pop(n, None)
+        if w[1] is None:
+            raise ValueError("The browser does not answer.")
+        if "error" in w[1]:
+            raise ValueError("Browser: " + w[1]["error"].get("message", ""))
+        return w[1]["result"]
+
+    def close(self):
+        self.closed = True
+        self.proc.terminate()
+        try:
+            self.proc.wait(8)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        for f in (self.w, self.r):
+            try:
+                f.close()
+            except OSError:
+                pass
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def fill_js():
+    here = Path(__file__).resolve().parent
+    path = here / "fill.js"
+    return (path if path.exists() else here.parent / "lib" / "fill.js").read_text(encoding="utf-8").replace("export ", "")
+
+
+class Live:
+    """app: {id, title, company, send_url, heard, lang}. me() -> your details. file(name) -> (file name, bytes)"""
+
+    def __init__(self, app, me, file, width=390, height=700, https_only=True):
+        self.app, self.me, self.file, self.https_only = app, me, file, https_only
+        self.width, self.height = max(320, min(900, width)), max(400, min(1200, height))
+        self.state, self.error, self.need, self.filled, self.message = "opening", "", [], 0, ""
+        self.hosts, self.used, self.page, self.brain = set(), time.time(), None, None
+        self.input, self.mouse, self.at = threading.Lock(), False, (0, 0)
+        self.chrome = Chrome(store.DATA / "browser", self.event)
+        threading.Thread(target=self.open, daemon=True).start()
+
+    def ev(self, code, session=None, **k):
+        r = self.chrome.send("Runtime.evaluate", {"expression": code, "returnByValue": True, "awaitPromise": True, **k}, session or self.page)
+        if "exceptionDetails" in r:
+            raise ValueError("The page could not be filled in.")
+        return r["result"].get("value")
+
+    def tab(self):
+        t = self.chrome.send("Target.createTarget", {"url": "about:blank"})["targetId"]
+        return self.chrome.send("Target.attachToTarget", {"targetId": t, "flatten": True})["sessionId"]
+
+    def open(self):
+        try:
+            send = self.chrome.send
+            js = fill_js()
+            self.brain = self.tab()  # decides what goes where, away from the site
+            self.ev(js + "\n;globalThis.plan = planFill; globalThis.known = isFormHost; globalThis.may = mayFill; 1", self.brain)
+            page_code = self.ev("String(fillPage)", self.brain)
+            self.page = self.tab()
+            send("Page.enable", session=self.page)
+            send("Runtime.enable", session=self.page)
+            send("Emulation.setDeviceMetricsOverride", {"width": self.width, "height": self.height, "deviceScaleFactor": 0, "mobile": True}, self.page)
+            send("Emulation.setTouchEmulationEnabled", {"enabled": True}, self.page)
+            send("Runtime.addBinding", {"name": "jobpilotAsk", "executionContextName": WORLD}, self.page)
+            send("Page.addScriptToEvaluateOnNewDocument", {"source": BRIDGE % page_code, "worldName": WORLD}, self.page)
+            r = send("Page.navigate", {"url": self.app["send_url"]}, self.page, 40)
+            if r.get("errorText"):
+                raise ValueError("The form page did not load: " + r["errorText"])
+            for _ in range(2):  # job page -> form; some forwarders need one more step
+                time.sleep(4)
+                if not self.ev(OPEN_FORM):
+                    break
+            time.sleep(2)
+            self.state = "ready"
+        except Exception as e:
+            self.state, self.error = "error", str(e) if isinstance(e, ValueError) else "The form could not be opened."
+            print("LIVE", type(e).__name__, file=sys.stderr)
+
+    def event(self, m):
+        p, kind = m.get("params", {}), m.get("method")
+        if m.get("sessionId") != self.page:
+            return
+        if kind == "Runtime.bindingCalled" and p["name"] == "jobpilotAsk":
+            threading.Thread(target=self.answer, args=(p["payload"], p["executionContextId"]), daemon=True).start()
+        elif kind == "Page.frameNavigated" and not p["frame"].get("parentId") and self.state == "opening":
+            self.hosts.add(urlsplit(p["frame"]["url"]).hostname)
+        elif kind == "Page.javascriptDialogOpening":
+            self.message = p.get("message", "")[:300]
+            threading.Thread(target=self.quiet, args=("Page.handleJavaScriptDialog", {"accept": p.get("type") in ("alert", "beforeunload")}), daemon=True).start()
+
+    def quiet(self, method, params):
+        try:
+            self.chrome.send(method, params, self.page)
+        except ValueError:
+            pass
+
+    def answer(self, payload, ctx):
+        """fillPage asks which of its fields we know. Only those values go to the page."""
+        try:
+            ask = json.loads(payload)
+            m, reply = ask["m"], {}
+            if m.get("cmd") == "fillState":
+                self.need, self.filled = [str(x)[:80] for x in m.get("open", [])][:20], int(m.get("filled", 0))
+            elif m.get("cmd") == "fillPlan":
+                reply = {"plan": self.plan(m, self.ev("location.href", contextId=ctx))}
+            self.ev(f"jobpilotAnswer({int(ask['n'])}, {json.dumps(reply)})", contextId=ctx)
+        except Exception as e:
+            print("LIVE", type(e).__name__, file=sys.stderr)
+
+    def plan(self, m, url):
+        u = urlsplit(url)
+        if self.https_only and u.scheme != "https" or not self.ev(f"may({json.dumps(url)})", self.brain):
+            return []
+        if u.hostname not in self.hosts and not self.ev(f"known({json.dumps(url)})", self.brain):
+            return []  # you followed a link to another site
+        ctx = {"lang": "de" if re.match("de", m.get("lang") or "", re.I) else "en", "files": bool(self.app["lang"]), "heard": self.app["heard"]}
+        plan = self.ev(f"plan({json.dumps(m['fields'][:300])}, {json.dumps(self.me())}, {json.dumps(ctx)})", self.brain)
+        for p in plan:
+            if "files" in p:
+                p["files"] = [{"name": n, "pdf": base64.b64encode(b).decode()} for n, b in map(self.file, p["files"])]
+        return plan
+
+    # ---------- the phone ----------
+
+    def describe(self):
+        self.used = time.time()
+        captcha = False
+        if self.state == "ready":
+            if self.chrome.closed:
+                self.state, self.error = "error", "The browser was closed. Open the form again."
+            else:
+                try:
+                    captcha = bool(self.ev(CAPTCHA))
+                except ValueError:
+                    pass  # between two pages
+        return {"id": self.app["id"], "title": self.app["title"], "company": self.app["company"], "state": self.state, "error": self.error, "need": self.need,
+                "filled": self.filled, "captcha": captcha, "message": self.message, "width": self.width, "height": self.height}
+
+    def shot(self):
+        self.used = time.time()
+        if not self.page:
+            raise ValueError("The form is still opening.")
+        return base64.b64decode(self.chrome.send("Page.captureScreenshot", {"format": "jpeg", "quality": 60}, self.page)["data"])
+
+    def do(self, b):
+        """One action from the phone: tap, drag (start | move | end), text or key."""
+        self.used = time.time()
+        if self.state != "ready":
+            raise ValueError("The form is still opening.")
+        kind = b.get("do")
+        send = lambda method, params: self.chrome.send(method, params, self.page)  # noqa: E731
+        with self.input:
+            if kind in ("tap", "start", "move", "end"):
+                point = []
+                if kind != "end":
+                    x, y = b.get("x"), b.get("y")
+                    if not all(isinstance(v, (int, float)) for v in (x, y)) or not (0 <= x <= self.width and 0 <= y <= self.height):
+                        raise ValueError("wrong position")
+                    point = [{"x": x, "y": y}]
+                # Frames of other sites (CAPTCHAs) take the mouse only; so do sliders. The rest is a finger, which scrolls.
+                if kind == "start":
+                    self.mouse = self.ev(f"(() => {{ const e = document.elementFromPoint({float(x)}, {float(y)}); return !!e && (e.tagName === 'IFRAME' || e.type === 'range'); }})()")
+                if kind == "tap" or self.mouse:
+                    self.at = (x, y) if point else self.at
+                    move = {"x": self.at[0], "y": self.at[1], "button": "left", "clickCount": 1}
+                    if kind in ("tap", "start"):
+                        send("Input.dispatchMouseEvent", {**move, "type": "mouseMoved", "button": "none", "clickCount": 0})
+                    for name in {"tap": ("mousePressed", "mouseReleased"), "start": ("mousePressed",), "move": ("mouseMoved",), "end": ("mouseReleased",)}[kind]:
+                        send("Input.dispatchMouseEvent", {**move, "type": name, "buttons": 0 if name == "mouseReleased" else 1})
+                else:
+                    send("Input.dispatchTouchEvent", {"type": {"start": "touchStart", "move": "touchMove", "end": "touchEnd"}[kind], "touchPoints": point})
+            elif kind == "text" and isinstance(b.get("text"), str) and len(b["text"]) <= 3000:
+                send("Input.insertText", {"text": b["text"]})
+            elif kind == "key" and b.get("key") in ("Enter", "Backspace", "Tab"):
+                code = {"Enter": 13, "Backspace": 8, "Tab": 9}[b["key"]]
+                k = {"key": b["key"], "code": b["key"], "windowsVirtualKeyCode": code}
+                send("Input.dispatchKeyEvent", {"type": "keyDown", **k, **({"text": "\r"} if code == 13 else {})})
+                send("Input.dispatchKeyEvent", {"type": "keyUp", **k})
+            else:
+                raise ValueError("unknown action")
+        return {}
+
+    def close(self):
+        self.chrome.close()
+
+
+_lock = threading.Lock()
+_live = None
+
+
+def current():
+    return _live
+
+
+def start(*args, **k):
+    """Opens a form. Only one at a time: the one before is closed."""
+    global _live
+    with _lock:
+        if _live:
+            _live.close()
+            _live = None
+        _live = Live(*args, **k)
+        threading.Thread(target=_watch, args=(_live,), daemon=True).start()
+        return _live
+
+
+def stop(only=None):
+    global _live
+    with _lock:
+        if _live and only in (None, _live):
+            _live.close()
+            _live = None
+
+
+def _watch(live):
+    while _live is live:
+        if time.time() - live.used > IDLE_SECONDS:
+            return stop(live)
+        time.sleep(5)

@@ -1,0 +1,132 @@
+"""The phone view of a form: a real Chrome, a made-up form and a stand-in for a CAPTCHA. Nothing leaves this computer.
+
+    python3 tests/e2e/live_test.py          with "serve": keeps running for a test in a phone-sized browser
+"""
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-live-")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
+import live  # noqa: E402
+
+SENT = []
+JOB = "<!doctype html><html lang=en><meta name=viewport content='width=device-width'><h1>Job</h1><a href='/form' target=_blank>Apply now</a>"
+FORM = """<!doctype html><html lang=en><meta name=viewport content="width=device-width"><body style="margin:0;font:16px sans-serif">
+<form id=f action="/sent" method=post><label>Full name * <input name=n required></label><br><label>Email <input type=email name=e></label><br>
+<label>CV <input type=file name=cv></label><br><label>Why us? * <input id=why name=why required></label>
+<iframe id=cap src="http://localhost:%d/box" class=h-captcha style="position:absolute;left:20px;top:200px;width:200px;height:60px;border:0"></iframe>
+<label style="position:absolute;left:20px;top:280px"><input type=checkbox id=ok required style="width:30px;height:30px"> I agree</label>
+<input type=range id=r value=0 min=0 max=100 style="position:absolute;left:20px;top:340px;width:200px;margin:0">
+<button style="position:absolute;left:20px;top:400px;width:200px;height:50px">Send</button></form><div style="position:absolute;top:1500px">end</div>
+<script>onmessage=(e)=>{window.solved=e.data};f.onsubmit=()=>window.solved==='yes'</script>"""
+BOX = "<!doctype html><body style='margin:0;background:#ddd'><button style='width:200px;height:60px' onclick=\"parent.postMessage('yes','*');this.textContent='ok'\">I am human</button>"
+
+
+class Site(BaseHTTPRequestHandler):
+    def do_GET(self):
+        page = {"/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path, "")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(page.encode())
+
+    def do_POST(self):
+        SENT.append(self.rfile.read(int(self.headers["Content-Length"])).decode())
+        self.path = "/none"
+        self.do_GET()
+
+    def log_message(self, *a):
+        pass
+
+
+site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+threading.Thread(target=site.serve_forever, daemon=True).start()
+APP = {"id": 1, "title": "Job", "company": "Example", "send_url": f"http://127.0.0.1:{site.server_port}/job", "heard": "Arbeitnow", "lang": "en"}
+ME = {"values": {"first_name": "Ada", "last_name": "Test", "email": "a@example.de"}, "extra": []}
+
+
+def wait(fn, what, seconds=20):
+    end = time.time() + seconds
+    while time.time() < end:
+        if fn():
+            return
+        time.sleep(0.2)
+    raise SystemExit(f"FAILED: {what}")
+
+
+def main():
+    v = live.start(APP, lambda: ME, lambda n: (n + ".pdf", b"%PDF"), https_only=False)
+    wait(lambda: v.state != "opening", "opening")
+    assert v.state == "ready", v.error
+    wait(lambda: v.filled == 3, "three fields filled in")
+    now = v.describe()
+    assert now["captcha"] and now["need"] == ["Why us?"], now
+    assert v.ev("[f.n.value, f.e.value, f.cv.files[0].name, ok.checked, window.solved || '', typeof chrome.runtime, typeof jobpilotAsk]") == ["Ada Test", "a@example.de", "cv.pdf", False, "", "undefined", "undefined"]
+    assert v.shot()[:2] == b"\xff\xd8"
+    x, y = v.ev("(() => { const r = why.getBoundingClientRect(); return [r.x + 20, r.y + r.height / 2]; })()")
+    v.do({"do": "tap", "x": x, "y": y})
+    v.do({"do": "text", "text": "Because!"})
+    v.do({"do": "key", "key": "Backspace"})
+    wait(lambda: v.ev("why.value") == "Because", "typing")
+    v.do({"do": "tap", "x": 100, "y": 425})  # send without the CAPTCHA
+    time.sleep(0.5)
+    assert not SENT
+    v.do({"do": "tap", "x": 120, "y": 230})
+    wait(lambda: v.ev("window.solved") == "yes", "tap in the frame of another site")
+    v.do({"do": "tap", "x": 35, "y": 298})
+    wait(lambda: v.ev("ok.checked"), "consent box")
+    v.do({"do": "start", "x": 28, "y": 348})
+    for x in range(40, 160, 20):
+        v.do({"do": "move", "x": x, "y": 348})
+        time.sleep(0.05)
+    v.do({"do": "end"})
+    wait(lambda: v.ev("+r.value") > 40, "slider")
+    v.do({"do": "start", "x": 300, "y": 600})
+    for y in range(580, 300, -40):
+        v.do({"do": "move", "x": 300, "y": y})
+        time.sleep(0.05)
+    v.do({"do": "end"})
+    wait(lambda: v.ev("scrollY") > 100, "scrolling")
+    v.ev("scrollTo(0, 0)")
+    time.sleep(0.5)
+    v.do({"do": "tap", "x": 100, "y": 425})
+    wait(lambda: SENT, "sending")
+    assert "n=Ada+Test" in SENT[0] and "why=Because" in SENT[0], SENT
+    for bad in ({"do": "tap", "x": -1, "y": 5}, {"do": "tap", "x": "1", "y": 5}, {"do": "key", "key": "F1"}, {"do": "eval"}, {}):
+        try:
+            v.do(bad)
+        except ValueError:
+            continue
+        raise SystemExit(f"FAILED: accepted {bad}")
+    assert v.plan({"fields": [{"i": 0, "kind": "email", "label": "Email", "name": ""}]}, "http://elsewhere.example/") == []
+    live.stop()
+    assert v.chrome.proc.poll() is not None and not (live.store.DATA / "browser").exists() and live.current() is None
+    print("phone view: all checks passed")
+
+
+def serve():
+    import api
+    import store
+    import collect
+    import feeds
+    db = store.connect()
+    store.add_feeds(db, [feeds.make_feed("greenhouse", "example", "Example GmbH")])
+    collect.run(db, lambda url: json.dumps({"jobs": [{"id": 1, "title": "Werkstudent Data", "location": {"name": "Berlin"}, "absolute_url": "https://x.example/1", "content": "", "first_published": "2099-01-01T00:00:00Z"}]}))
+    store.queue_applications(db, [j["key"] for j in store.list_jobs(db)])
+    with db:
+        db.execute("UPDATE applications SET status='approved', lang='en', made_at=1")
+    real = live.start
+    live.start = lambda a, me, file, *size: real({**APP, "id": a["id"]}, lambda: ME, lambda n: (n + ".pdf", b"%PDF"), *size, https_only=False)
+    server = api.make_server("127.0.0.1", 0, "tok")
+    print(f"http://127.0.0.1:{server.server_port}", flush=True)
+    threading.Thread(target=lambda: (wait(lambda: SENT, "sending", 60), print("SENT", SENT, flush=True)), daemon=True).start()
+    server.serve_forever()
+
+
+serve() if "serve" in sys.argv else main()
