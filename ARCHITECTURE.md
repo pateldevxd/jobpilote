@@ -16,6 +16,10 @@ dashboard.html/js (extension tab) ──messages──► background.js (service
 - `lib/extract.js`: field extraction from fetched HTML (generic fields, custom CSS/regex rules, JobPosting preset).
 - `lib/parse.js`: TXT import. `lib/operators.js`: operator flags. `lib/url.js`: redirect unwrapping and normalisation. `lib/robots.js`: robots.txt rules. `lib/pac.js`: the PAC builder (allow-list; search engines always DIRECT). `lib/export.js`: CSV, Excel CSV, JSON and TXT. `lib/flow.js`: the decision behind Next. `lib/company.js`: company name per result. `lib/careers.js`: career page per company (from addresses, homepage links, common paths); the visits run in `background.js` (`careerStep`) under the page-visit rules. `lib/redact.js`, `lib/log.js`, `lib/db.js`, `lib/settings.js`, `lib/engines.js`.
 
+## Job server (`server/`, Python standard library only)
+- `feeds.py`: one adapter per source. `jobfilter.py`: rules and score. `store.py`: SQLite in `~/jobpilot-data`. `collect.py`: one run over all due feeds (systemd user timer, 07:00 and 19:00). `api.py`: JSON API with a bearer token. `companies.json`: the first list of companies.
+- The extension talks to it through `serverCall` in `background.js`; `lib/server.js` holds the pure helpers. Jobs live on the server, not in IndexedDB, so collecting does not depend on Chrome.
+
 ## IndexedDB stores
 | Store | Key | Indexes | Content |
 |---|---|---|---|

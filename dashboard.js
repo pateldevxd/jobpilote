@@ -2,7 +2,8 @@
 // only created for http(s) URLs.
 
 import * as db from './lib/db.js';
-import { getSettings, saveSettings, publicSettings } from './lib/settings.js';
+import { getSettings, saveSettings, secretsOf, publicSettings } from './lib/settings.js';
+import { checkServerUrl, permissionFor, feedsFromCompanies, filterJobs, toApplyRecord, age } from './lib/server.js';
 import { parseDorkFile } from './lib/parse.js';
 import { unsupportedOperators } from './lib/operators.js';
 import { ENGINE_IDS, engineLabel, getEngine } from './lib/engines.js';
@@ -554,7 +555,7 @@ function saveProxyForm({ quiet = false } = {}) {
   return perm.then(async (granted) => {
     await saveSettings({ proxy: cfg });
     await send('settingsChanged');
-    setSecrets([cfg.password, cfg.username, ...cfg.list.flatMap((e) => [e.password, e.username])]);
+    setSecrets(secretsOf(await getSettings()));
     await renderProxy();
     const notes = [];
     if (!cfg.enabled) notes.push('The proxy module is not enabled (tick "Enable proxy module").');
@@ -672,6 +673,134 @@ $('btnCoExport').onclick = async () => {
 };
 $('coSearch').oninput = () => { coPage = 0; renderCompanies(); };
 $('coStatus').onchange = () => { coPage = 0; renderCompanies(); };
+
+// ---------- new jobs (from your job server) ----------
+
+let njPage = 0;
+let njJobs = [];
+let njLoaded = ''; // which list njJobs holds, so filters don't ask the server again
+const server = (path, body) => chrome.runtime.sendMessage({ cmd: 'server', path, method: body ? 'POST' : 'GET', body }).then((r) => { if (r.error) throw new Error(r.error); return r; });
+
+async function renderNewJobs(force) {
+  const s = await getSettings();
+  if (document.activeElement !== $('njUrl')) $('njUrl').value = s.server.url;
+  $('njToken').placeholder = s.server.token ? 'saved (type to replace)' : 'paste the token';
+  if (!s.server.url || !s.server.token) {
+    $('njConnect').open = true;
+    $('njMsg').textContent = 'Not connected yet: enter the address and token of your job server below.';
+    return;
+  }
+  const hidden = $('njStatus').value === 'hidden';
+  const want = `/jobs?days=${$('njDays').value}${hidden ? '&hidden=1' : ''}`;
+  let st;
+  try {
+    st = await server('/status');
+    const stamp = want + JSON.stringify([st.lastRun && st.lastRun.at, st.counts]);
+    if (force === true || stamp !== njLoaded) {
+      const [jobs, feeds] = await Promise.all([server(want), server('/feeds')]);
+      njJobs = jobs.jobs;
+      njLoaded = stamp;
+      drawFeeds(feeds.feeds);
+    }
+    $('njMsg').textContent = '';
+  } catch (e) {
+    $('njMsg').textContent = e.message;
+    return;
+  }
+  const run = st.lastRun || {};
+  $('btnNjRun').disabled = st.running;
+  setChildren($('njCards'),
+    stat('Good Werkstudent matches', filterJobs(njJobs, { type: 'werkstudent', verdict: 'match' }).length, 'ok'),
+    stat('All jobs in this window', filterJobs(njJobs).length), stat('Saved', st.counts.saved || 0), stat('Applied', st.counts.applied || 0, 'ok'),
+    stat('Sources failing', run.failed || 0, run.failed ? 'warn' : ''),
+    stat('Last run', st.running ? 'running now' : run.at ? age(run.at) : 'never'));
+  drawNewJobs();
+}
+
+function currentNewJobs() {
+  return filterJobs(njJobs, { type: $('njType').value, category: $('njCategory').value, verdict: $('njVerdict').value, status: $('njStatus').value, source: $('njSource').value, text: $('njSearch').value });
+}
+
+function drawNewJobs() {
+  const sources = [...new Set(njJobs.map((j) => j.source))].sort();
+  const chosen = $('njSource').value;
+  setChildren($('njSource'), h('option', { value: '' }, 'All sources'), sources.map((x) => h('option', { value: x }, x)));
+  $('njSource').value = sources.includes(chosen) ? chosen : '';
+  const list = currentNewJobs();
+  const per = 100;
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  njPage = Math.min(njPage, pages - 1);
+  const act = (j, status, label) => h('button', { onclick: () => setJobStatus(j.key, j.status === status ? 'seen' : status) }, j.status === status ? 'Undo ' + label.toLowerCase() : label);
+  setChildren($('njRows'), list.length ? list.slice(njPage * per, njPage * per + per).map((j) => h('tr', { 'data-key': j.key },
+    h('td', {}, h('b', {}, link(j.url, j.title)), h('div', { class: 'sub' }, `${j.company} · ${j.source}${j.open ? '' : ' · no longer online'}`)),
+    h('td', { class: 'small' }, j.location || (j.remote ? 'Remote' : '—')),
+    h('td', { class: 'small nowrap' }, age(j.posted_at), j.date_source === 'first_seen' ? h('div', { class: 'sub' }, 'first seen') : null),
+    h('td', { class: 'small' }, h('span', { class: 'badge ' + (j.verdict === 'match' ? 'ok' : 'warn') }, `${j.category} ${j.score}`), h('div', { class: 'sub' }, j.reasons.join(', '))),
+    h('td', {}, j.apply_url ? link(j.apply_url, 'Apply') : link(j.url, 'Job page')),
+    h('td', { class: 'nowrap' }, act(j, 'saved', 'Save'), act(j, 'applied', 'Applied'), act(j, 'hidden', 'Hide'))))
+    : h('tr', {}, h('td', { colspan: 6, class: 'muted' }, 'No jobs for these filters. Try a longer time window or "All types".')));
+  setChildren($('njPager'), h('span', {}, `${list.length} jobs · page ${njPage + 1}/${pages}`),
+    h('button', { onclick: () => { njPage = Math.max(0, njPage - 1); drawNewJobs(); } }, '‹'),
+    h('button', { onclick: () => { njPage = Math.min(pages - 1, njPage + 1); drawNewJobs(); } }, '›'));
+}
+
+function drawFeeds(feeds) {
+  setChildren($('njFeeds'), feeds.map((f) => h('tr', {},
+    h('td', {}, f.company || 'Arbeitnow (many companies)'), h('td', {}, f.system), h('td', { class: 'small' }, f.last_run ? age(f.last_run) : 'never'), h('td', {}, String(f.last_count)),
+    h('td', { class: 'small' }, !f.enabled ? 'off' : f.last_error ? `${f.last_error}, next try ${fmtTime(f.next_at)}` : 'ok'),
+    h('td', {}, h('button', { onclick: () => njDo(() => server('/feeds/enable', { id: f.id, enabled: !f.enabled })) }, f.enabled ? 'Turn off' : 'Turn on')))));
+}
+
+// Runs one action, shows its error, then reloads the page from the server.
+async function njDo(fn, done) {
+  try { const r = await fn(); if (done) toast(done(r)); } catch (e) { toast(e.message); }
+  await renderNewJobs(true);
+}
+const setJobStatus = (key, status) => njDo(() => server('/jobs/status', { keys: [key], status }));
+
+async function newJobsToApply() {
+  const saved = (await server('/jobs?days=0')).jobs.filter((j) => j.status === 'saved');
+  const known = new Set((await db.getAll('applies')).map((a) => a.key));
+  const records = saved.map((j) => toApplyRecord(j)).filter(Boolean);
+  const fresh = records.filter((r) => !known.has(r.key));
+  for (const r of fresh) await db.put('applies', r);
+  return { saved: saved.length, added: fresh.length, noLink: saved.length - records.length };
+}
+
+function exportNewJobs(format = 'excel') {
+  const rows = currentNewJobs().map((j) => ({ ...j, posted: j.posted_at ? new Date(j.posted_at).toISOString().slice(0, 10) : '', why: j.reasons.join(', ') }));
+  const cols = [['company', 'Company'], ['title', 'Job'], ['location', 'Location'], ['posted', 'Posted'], ['type', 'Type'], ['category', 'Field'], ['score', 'Score'], ['why', 'Why'], ['status', 'Status'], ['url', 'Job page'], ['apply_url', 'Apply link'], ['source', 'Source']];
+  return { content: format === 'json' ? toJson(rows) : toCsv(rows, cols, { excel: format === 'excel' }), rows: rows.length };
+}
+
+$('btnNjRun').onclick = () => njDo(() => server('/run', {}), () => 'Collecting jobs. This takes a few minutes; the list updates by itself.');
+$('btnNjFeeds').onclick = () => njDo(async () => { await send('companiesRefresh'); return server('/feeds/add', { feeds: feedsFromCompanies(await db.getAll('companies')) }); }, (r) => `${r.added} new company feeds added.`);
+$('btnNjApply').onclick = () => njDo(newJobsToApply, (r) => (r.saved ? `${r.added} saved jobs added to Apply links.${r.noLink ? ` ${r.noLink} have no direct apply link: open their job page.` : ''}` : 'Save some jobs first.'));
+$('btnNjExport').onclick = () => {
+  const { content, rows } = exportNewJobs();
+  download({ filename: `dorkpilot-new-jobs-${new Date().toISOString().slice(0, 10)}.csv`, content, mime: 'text/csv' });
+  toast(`${rows} jobs exported.`);
+};
+$('btnNjSave').onclick = () => {
+  const { origin, error } = checkServerUrl($('njUrl').value);
+  if (error) return toast(error);
+  const token = $('njToken').value.trim();
+  // Asked before any await, while the click still counts as a user action.
+  chrome.permissions.request({ origins: [permissionFor(origin)] }).then(async (ok) => {
+    if (!ok) return toast('Permission not granted.');
+    const old = (await getSettings()).server;
+    if (!token && old.url !== origin) return toast('Paste the token for this address too.');
+    await saveSettings({ server: { url: origin, token: token || old.token } });
+    $('njToken').value = '';
+    setSecrets(secretsOf(await getSettings()));
+    await send('settingsChanged');
+    await renderNewJobs(true);
+    if (!$('njMsg').textContent) { $('njConnect').open = false; toast('Connected to the job server.'); }
+  });
+};
+for (const id of ['njDays', 'njStatus']) $(id).onchange = () => { njPage = 0; renderNewJobs(true); };
+for (const id of ['njType', 'njCategory', 'njVerdict', 'njSource']) $(id).onchange = () => { njPage = 0; drawNewJobs(); };
+$('njSearch').oninput = () => { njPage = 0; drawNewJobs(); };
 
 // ---------- apply links ----------
 
@@ -818,7 +947,7 @@ async function buildDiagnostics() {
   const section = (t) => lines.push('', '== ' + t + ' ==');
   const s = await getSettings();
   const p = s.proxy;
-  const secrets = [p.password, p.username, ...(p.list || []).flatMap((e) => [e.password, e.username])].filter((x) => x && String(x).length >= 3);
+  const secrets = secretsOf(s).filter((x) => x && String(x).length >= 3);
   section('DorkPilot');
   add('Version', chrome.runtime.getManifest().version);
   add('Time', new Date().toString());
@@ -949,6 +1078,7 @@ async function render(force) {
     else if (currentPage === 'queue') await renderQueue();
     else if (currentPage === 'results') await renderResults(force === true);
     else if (currentPage === 'companies') { if (force === true) await send('companiesRefresh'); await renderCompanies(); }
+    else if (currentPage === 'newjobs') await renderNewJobs(force);
     else if (currentPage === 'apply') { if (force === true) await send('applyRefresh'); await renderApply(); }
     else if (force === true) {
       if (currentPage === 'extraction') await renderExtraction();
@@ -976,6 +1106,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.event === 'changed') { clearTimeout(pendingRender); pendingRender = setTimeout(render, 300); }
   return false;
 });
+setInterval(() => { if (!document.hidden && currentPage === 'newjobs') render(); }, 10000);
 setInterval(() => { if (!document.hidden && ['overview', 'queue', 'logs', 'companies', 'apply'].includes(currentPage)) render(); }, 3000);
 
 if (new URLSearchParams(location.search).has('scheduled')) {
@@ -984,7 +1115,7 @@ if (new URLSearchParams(location.search).has('scheduled')) {
 }
 
 // Hooks for the automated end-to-end test.
-window.__dp = { previewImport, commitImport, exportData, render, send, show, queueCareerSearches, exportCompanies, clearCompanies, exportApply, saveManualApply, recheckApply, clearApply, db };
+window.__dp = { previewImport, commitImport, exportData, render, send, show, queueCareerSearches, exportCompanies, clearCompanies, exportApply, saveManualApply, recheckApply, clearApply, newJobsToApply, exportNewJobs, buildDiagnostics, db };
 
-getSettings().then((s) => setSecrets([s.proxy.password, s.proxy.username, ...(s.proxy.list || []).flatMap((e) => [e.password, e.username])])).catch(() => {});
+getSettings().then((s) => setSecrets(secretsOf(s))).catch(() => {});
 render(true);

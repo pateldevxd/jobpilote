@@ -1,0 +1,7 @@
+{
+  "greenhouse": ["celonis", "helsing", "n26", "hellofresh", "contentful", "isaraerospace", "commercetools", "sumup", "traderepublic", "raisin", "databricks", "datadog", "mongodb", "gitlab", "cloudflare", "elastic", "stripe"],
+  "lever": ["finn", "palantir"],
+  "ashby": ["deepl", "langfuse", "n8n", "parloa", "black-forest-labs", "enpal", "sereact", "cohere", "openai", "elevenlabs"],
+  "personio": ["magazino", "twaice", "sewts", "micropsi-industries", "wandelbots"],
+  "smartrecruiters": ["BoschGroup", "Continental", "DeliveryHero", "sixt"]
+}

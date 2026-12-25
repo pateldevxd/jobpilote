@@ -1,0 +1,14 @@
+[Unit]
+Description=Jobpilot: private API for the DorkPilot extension
+StartLimitIntervalSec=0
+
+[Service]
+# Listens on the Tailscale address only. Fails and retries until Tailscale is up.
+ExecStart=/bin/sh -c 'JOBPILOT_HOST=$(tailscale ip -4) && export JOBPILOT_HOST && exec /usr/bin/python3 -u %h/jobpilot/api.py'
+Restart=always
+RestartSec=10
+MemoryMax=300M
+KillMode=process
+
+[Install]
+WantedBy=default.target

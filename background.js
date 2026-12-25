@@ -3,7 +3,8 @@
 // at any time without losing progress.
 
 import * as db from './lib/db.js';
-import { getSettings, saveSettings, DEFAULT_SETTINGS } from './lib/settings.js';
+import { getSettings, saveSettings, secretsOf, DEFAULT_SETTINGS } from './lib/settings.js';
+import { checkServerUrl, permissionFor } from './lib/server.js';
 import { getEngine } from './lib/engines.js';
 import { extractSerp, showOverlay } from './lib/serp.js';
 import { normalizeUrl, unwrapRedirect, domainOf } from './lib/url.js';
@@ -994,7 +995,7 @@ let proxyCache = null;
 async function loadProxyCfg() {
   const s = await getSettings();
   proxyCache = s.proxy;
-  setSecrets([s.proxy.password, s.proxy.username, ...(s.proxy.list || []).flatMap((e) => [e.password, e.username])]);
+  setSecrets(secretsOf(s));
   return proxyCache;
 }
 
@@ -1121,6 +1122,31 @@ chrome.webRequest.onAuthRequired.addListener((details, callback) => {
   })();
 }, { urls: ['<all_urls>'] }, ['asyncBlocking']);
 
+// ---------- "New jobs" server ----------
+
+// One request to your own job server. The token goes only to the address in Settings.
+async function serverCall({ method = 'GET', path, body }) {
+  const { server } = await getSettings();
+  const { origin, error } = checkServerUrl(server.url);
+  if (error) throw new Error(error);
+  if (!server.token) throw new Error('The server token is missing.');
+  if (!/^\/[a-z/]+(\?[a-z0-9=&]*)?$/i.test(path || '')) throw new Error('Invalid server request');
+  if (!(await chrome.permissions.contains({ origins: [permissionFor(origin)] }))) throw new Error('Click "Save and connect" once to allow the job server.');
+  let resp;
+  try {
+    resp = await fetch(origin + path, {
+      method, credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
+      headers: { Authorization: 'Bearer ' + server.token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('The job server does not answer. Is it switched on, and is Tailscale connected on this computer?');
+  }
+  const data = await resp.json().catch(() => ({}));
+  if (resp.status === 401) throw new Error('The job server refused the token.');
+  if (!resp.ok) throw new Error(`Job server: ${data.error || 'HTTP ' + resp.status}`);
+  return data;
+}
+
 // ---------- schedule & retention ----------
 
 async function setupSchedule() {
@@ -1216,6 +1242,7 @@ const HANDLERS = {
   applyStop: () => stopApply(),
   applyTick: () => applyTick().then(() => ({})),
   testExtract: (m) => testExtract(m.url),
+  server: (m) => serverCall(m),
   proxyConnect: () => connectProxy(),
   proxyDisconnect: () => disconnectProxy(),
   ping: async () => ({ pong: true }),

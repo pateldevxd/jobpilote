@@ -77,3 +77,5 @@ td.details { font-family: ui-monospace, Consolas, monospace; font-size: 11px; co
 .tabs button { border: 0; border-radius: 0; margin: 0; background: #fff; }
 .tabs button.active { background: #2563eb; color: #fff; }
 .nowrap, #apRows button { white-space: nowrap; }
+#njRows button { white-space: nowrap; margin-right: 4px; }
+#njConnect summary, #page-newjobs details summary { cursor: pointer; }

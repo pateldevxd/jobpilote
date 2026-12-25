@@ -70,6 +70,24 @@ Every result gets a **Source**: *company site* (the employer's own website or ca
 
 On the Proxy page, tick **Use the proxy for all page visits**. Every job page and company website DorkPilot visits (page visits and the career-page search) then goes through your proxy list, not only the listed domains. With **…or after every N page visits** set, DorkPilot moves to the next proxy after every N visits. Only the exact sites DorkPilot is about to visit are routed through the proxy. Search engines and your own browsing in that Chrome stay on your normal connection. Searches are never proxied, so this does not help against search-engine CAPTCHAs (DorkPilot never tries to avoid those).
 
+## New jobs feed
+
+The **New jobs** page lists recent Werkstudent jobs (internships and theses are one filter away) in Germany for data, AI and software. A small **job server** collects them twice a day on a computer that is always on, so Chrome can be closed. No search engine is used and nothing costs money.
+
+- **Sources:** public job feeds of companies on Personio, Greenhouse, Lever, Ashby, SmartRecruiters and Recruitee, plus [Arbeitnow](https://www.arbeitnow.com). **Update feeds from companies** adds the companies from your Companies page.
+- **Score:** student job in the title 40, field in the title 40, in Germany 20. From 70 it is a good match; "Unclear" shows the rest.
+- **Save** jobs, then **Send saved to Apply links**. Jobs from Arbeitnow have no direct apply link: open their job page.
+- A source that refuses or limits requests is paused alone and tried again later, with growing waits.
+
+Install the server on a Linux computer in your Tailscale network (Python 3.10+, no sudo, no packages):
+
+```
+server/install.sh user@100.x.y.z
+ssh user@100.x.y.z cat jobpilot-data/token
+```
+
+Enter `http://100.x.y.z:8765` and the token on the New jobs page under **Job server connection**. The API listens on the Tailscale address only, and every request needs the token.
+
 ## Companies & career pages
 
 The **Companies** page lists every company found in your results and finds its career page so you can apply directly:

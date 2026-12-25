@@ -381,3 +381,41 @@ test('apply list: job portals left out, progress kept', async () => {
   assert.equal(again.length, 1);
   assert.equal(again[0].status, 'found');
 });
+
+// ---- "New jobs" server ----
+
+test('job server address: token goes over plain http only on private networks', async () => {
+  const { checkServerUrl, permissionFor } = await import('../../lib/server.js');
+  for (const ok of ['http://100.101.102.103:8765', 'http://192.168.1.5:8765/', 'http://localhost:8765', 'http://box.tail1.ts.net:8765', 'https://jobs.example.com']) assert.ok(checkServerUrl(ok).origin, ok);
+  for (const bad of ['', 'http://example.com:8765', 'http://8.8.8.8', 'http://100.200.1.1', 'http://10.evil.com', 'ftp://localhost', 'javascript:1']) assert.ok(checkServerUrl(bad).error, bad);
+  assert.equal(permissionFor('http://100.101.102.103:8765'), 'http://100.101.102.103/*');
+});
+
+test('job feeds from company career pages', async () => {
+  const { feedsFromCompanies } = await import('../../lib/server.js');
+  const f = feedsFromCompanies([
+    { company: 'ACME', careerUrl: 'https://acme.jobs.personio.de/' }, { company: 'Beta', careerUrl: 'https://job-boards.greenhouse.io/beta/jobs/1' },
+    { company: 'Site', careerUrl: 'https://www.site.de/karriere' }, { company: 'None', careerUrl: '' }, { company: 'Bad', careerUrl: 'https://jobs.lever.co/%2e%2e%2fx' },
+  ]);
+  assert.deepEqual(f, [{ system: 'personio', slug: 'acme', company: 'ACME' }, { system: 'greenhouse', slug: 'beta', company: 'Beta' }]);
+});
+
+test('new jobs: filters, age, hand-over to Apply links', async () => {
+  const { filterJobs, age, toApplyRecord } = await import('../../lib/server.js');
+  const jobs = [{ title: 'Werkstudent KI', type: 'werkstudent', verdict: 'match', status: 'new' }, { title: 'X', type: 'internship', verdict: 'unclear', status: 'hidden' }];
+  assert.equal(filterJobs(jobs).length, 1);
+  assert.equal(filterJobs(jobs, { status: 'hidden' })[0].title, 'X');
+  assert.equal(filterJobs(jobs, { text: 'ki', type: 'internship' }).length, 0);
+  assert.equal(age(0), '');
+  assert.equal(age(1000, 1000 + 5 * 3600e3), '5 h ago');
+  assert.equal(toApplyRecord({ url: 'https://www.arbeitnow.com/x', apply_url: '' }), null);
+  assert.equal(toApplyRecord({ url: 'https://x.de/1', apply_url: 'javascript:alert(1)' }), null);
+  assert.equal(toApplyRecord({ url: 'https://x.de/1', apply_url: 'https://x.de/1/a', title: 'T' }).status, 'found');
+});
+
+test('server token is hidden in exported settings', async () => {
+  const { DEFAULT_SETTINGS, publicSettings, secretsOf } = await import('../../lib/settings.js');
+  const s = { ...DEFAULT_SETTINGS, server: { url: 'http://100.101.102.103:8765', token: 'tok-123456' } };
+  assert.ok(secretsOf(s).includes('tok-123456'));
+  assert.ok(!/tok-123456|100\.101/.test(JSON.stringify(publicSettings(s))));
+});

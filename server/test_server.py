@@ -1,0 +1,168 @@
+import json
+import os
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-test-")
+import api  # noqa: E402
+import collect  # noqa: E402
+import feeds as F  # noqa: E402
+import jobfilter as J  # noqa: E402
+import store  # noqa: E402
+
+DAY = 86400_000
+NOW = 1_798_200_000_000
+GH = {"jobs": [
+    {"id": 1, "title": "Working Student Data Analytics", "location": {"name": "Munich, Germany"}, "absolute_url": "https://x.io/1", "content": "&lt;p&gt;SQL &amp;amp; Python&lt;/p&gt;", "first_published": "2026-12-24T09:00:00-05:00"},
+    {"id": 2, "title": "Working Student Data", "location": {"name": "London"}, "absolute_url": "https://x.io/2", "content": ""},
+    {"id": 3, "title": "Senior Data Engineer", "location": {"name": "Berlin"}, "absolute_url": "https://x.io/3", "content": ""}]}
+XML = """<workzag-jobs><position><id>7</id><office>Berlin</office><additionalOffices><office>Bonn</office></additionalOffices>
+<name>Werkstudent Softwareentwicklung (m/w/d)</name><createdAt>2026-12-20T10:00:00+00:00</createdAt><jobDescriptions><jobDescription>
+<name>A</name><value><![CDATA[<b>Python</b> Backend]]></value></jobDescription></jobDescriptions></position></workzag-jobs>"""
+
+
+def j(title, location="Berlin", description="", **k):
+    return {"title": title, "location": location, "description": description, **k}
+
+
+class Filter(unittest.TestCase):
+    def test_matches(self):
+        for title, cat in [("Werkstudent Machine Learning (m/w/d)", "ml"), ("Working Student Data Analyst", "data"), ("Werkstudent*in Softwareentwicklung", "software"),
+                           ("Werkstudierende Business Intelligence", "data"), ("Studentische Hilfskraft Python", "software"), ("Werkstudent KI-gestützte Prozesse", "ml")]:
+            r = J.rate(j(title))
+            self.assertEqual((r["verdict"], r["category"], r["type"]), ("match", cat, "werkstudent"), title)
+
+    def test_unclear_and_rejected(self):
+        self.assertEqual(J.rate(j("Werkstudent Datenschutz & Compliance"))["verdict"], "unclear")
+        self.assertEqual(J.rate(j("Werkstudent Steuern", description="data, sql, reporting, dashboard"))["verdict"], "unclear")
+        for bad in (j("Senior Software Engineer"), j("Internal Data Auditor"), j("Working Student Data", "London"), j("Lead Data Internship"), j("Data Analyst", "Remote")):
+            self.assertEqual(J.rate(bad)["verdict"], "reject", bad)
+
+    def test_types_and_places(self):
+        self.assertEqual(J.rate(j("Praktikum Data Science"))["type"], "internship")
+        self.assertEqual(J.rate(j("Masterarbeit KI"))["type"], "thesis")
+        self.assertEqual([J.place(x) for x in ("Renningen, de", "", "Remote", "Remote - US", "Delhi")], ["yes", "maybe", "maybe", "no", "no"])
+
+
+class Feeds(unittest.TestCase):
+    def test_greenhouse_and_personio(self):
+        a = F.greenhouse(F.make_feed("greenhouse", "x"), lambda u: json.dumps(GH))[0]
+        self.assertEqual((a["key"], a["description"], a["apply_url"]), ("greenhouse:x:1", "SQL & Python", "https://x.io/1"))
+        self.assertEqual(a["posted_at"], F.to_ms("2026-12-24T14:00:00Z"))
+        p = F.personio(F.make_feed("personio", "Acme"), lambda u: XML)[0]
+        self.assertEqual((p["location"], p["url"], p["description"]), ("Berlin, Bonn", "https://acme.jobs.personio.de/job/7", "Python Backend"))
+
+    def test_lever_ashby_recruitee(self):
+        l = F.lever(F.make_feed("lever", "x"), lambda u: json.dumps([{"id": "a", "text": "T", "categories": {"location": "Berlin"}, "country": "DE", "hostedUrl": "https://l/a", "applyUrl": "https://l/a/apply", "createdAt": NOW}]))[0]
+        self.assertEqual((l["location"], l["apply_url"], l["posted_at"]), ("Berlin, DE", "https://l/a/apply", NOW))
+        a = F.ashby(F.make_feed("ashby", "x"), lambda u: json.dumps({"jobs": [{"id": "1", "title": "T", "jobUrl": "u", "isListed": False}, {"id": "2", "title": "T", "jobUrl": "u", "publishedAt": "2026-12-01T00:00:00.123+00:00"}]}))
+        self.assertEqual([x["key"] for x in a], ["ashby:x:2"])
+        self.assertTrue(a[0]["posted_at"])
+        r = F.recruitee(F.make_feed("recruitee", "x"), lambda u: json.dumps({"offers": [{"id": 5, "title": "T", "city": "Ulm", "country": "Germany", "careers_url": "https://r/5", "published_at": "2026-12-01 10:00:00 UTC"}]}))[0]
+        self.assertEqual((r["location"], bool(r["posted_at"])), ("Ulm, Germany", True))
+
+    def test_arbeitnow_stops_at_old_jobs(self):
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            at = NOW // 1000 - len(calls) * 10 * 86400
+            return json.dumps({"data": [{"slug": f"s{len(calls)}", "title": "T", "company_name": "C", "url": "u", "created_at": at}], "links": {"next": "x"}})
+        out = F.arbeitnow(F.make_feed("arbeitnow", ""), get, NOW)
+        self.assertEqual((len(calls), [x["company"] for x in out]), (2, ["C"]))
+
+    def test_slugs_cannot_change_the_address(self):
+        for system, slug in [("personio", "evil.com/"), ("personio", "a.b"), ("greenhouse", "../x"), ("lever", "a?b"), ("ftp", "a"), ("ashby", "")]:
+            with self.assertRaises(ValueError):
+                F.make_feed(system, slug)
+
+
+class Collect(unittest.TestCase):
+    def setUp(self):
+        self.db = store.connect(":memory:")
+        store.add_feeds(self.db, [F.make_feed("greenhouse", "x"), F.make_feed("personio", "acme")])
+
+    def test_run_keeps_status_and_closes_gone_jobs(self):
+        get = lambda u: json.dumps(GH) if "greenhouse" in u else XML  # noqa: E731
+        self.assertEqual(collect.run(self.db, get, NOW)["new"], 2)
+        store.set_status(self.db, ["greenhouse:x:1"], "saved")
+        r = collect.run(self.db, get, NOW + DAY)
+        self.assertEqual((r["new"], r["jobs"]), (0, 2))
+        gone = lambda u: '{"jobs": []}' if "greenhouse" in u else "<x/>"  # noqa: E731
+        collect.run(self.db, gone, NOW + 2 * DAY)
+        rows = {r["key"]: (r["status"], r["open"]) for r in self.db.execute("SELECT * FROM jobs")}
+        self.assertEqual(rows, {"greenhouse:x:1": ("saved", 0), "personio:acme:7": ("new", 0)})
+        self.assertEqual([x["key"] for x in store.list_jobs(self.db)], ["greenhouse:x:1"])
+
+    def test_blocked_feed_pauses_alone(self):
+        calls = []
+
+        def get(u):
+            calls.append(u)
+            if "greenhouse" in u:
+                raise collect.Blocked(429, 7200)
+            return XML
+        self.assertEqual(collect.run(self.db, get, NOW)["failed"], 1)
+        f = dict(self.db.execute("SELECT * FROM feeds WHERE id='greenhouse:x'").fetchone())
+        self.assertEqual((f["failures"], f["next_at"], f["last_error"]), (1, NOW + 7200_000, "HTTP 429"))
+        collect.run(self.db, get, NOW + 60_000)
+        self.assertEqual(len([c for c in calls if "greenhouse" in c]), 1)
+
+
+class Api(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db = store.connect()
+        store.add_feeds(db, [F.make_feed("greenhouse", "x")])
+        collect.run(db, lambda u: json.dumps(GH))
+        db.close()
+        cls.server = api.make_server("127.0.0.1", 0, "secret")
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def call(self, method, path, body=None, token="secret"):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.server.server_port}{path}", method=method, headers={"Authorization": "Bearer " + token},
+                                     data=json.dumps(body).encode() if body is not None else None)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            return e.code, json.load(e)
+
+    def test_token_needed(self):
+        self.assertEqual(self.call("GET", "/jobs", token="wrong")[0], 401)
+        self.assertEqual(self.call("POST", "/run", {}, token="")[0], 401)
+
+    def test_jobs_and_status(self):
+        jobs = self.call("GET", "/jobs")[1]["jobs"]
+        self.assertEqual([x["title"] for x in jobs], ["Working Student Data Analytics"])
+        self.assertEqual(self.call("POST", "/jobs/status", {"keys": [jobs[0]["key"]], "status": "hidden"})[1], {"changed": 1})
+        self.assertEqual(self.call("GET", "/jobs")[1]["jobs"], [])
+        self.assertEqual(len(self.call("GET", "/jobs?hidden=1")[1]["jobs"]), 1)
+        self.call("POST", "/jobs/status", {"keys": [jobs[0]["key"]], "status": "new"})
+        self.assertEqual(self.call("POST", "/jobs/status", {"keys": [], "status": "bogus"})[0], 400)
+        self.assertEqual(self.call("GET", "/jobs?days=abc")[0], 400)
+        self.assertFalse(self.call("GET", "/status")[1]["running"])
+
+    def test_feeds(self):
+        r = self.call("POST", "/feeds/add", {"feeds": [{"system": "personio", "slug": "acme", "company": "ACME"}, {"system": "personio", "slug": "a/b"}, 5]})[1]
+        self.assertEqual(r, {"added": 1, "invalid": 2})
+        self.assertEqual(self.call("POST", "/feeds/enable", {"id": "personio:acme", "enabled": False})[1], {"changed": 1})
+        f = {x["id"]: x["enabled"] for x in self.call("GET", "/feeds")[1]["feeds"]}
+        self.assertEqual(f, {"greenhouse:x": 1, "personio:acme": 0})
+
+    def test_token_file_is_private(self):
+        self.assertEqual(api.load_token(), api.load_token())
+        self.assertEqual(Path(store.DATA / "token").stat().st_mode & 0o777, 0o600)
+
+
+if __name__ == "__main__":
+    unittest.main()

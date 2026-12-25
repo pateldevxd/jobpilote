@@ -14,6 +14,7 @@
     <a data-page="queue">Queue</a>
     <a data-page="results">Results</a>
     <a data-page="companies">Companies</a>
+    <a data-page="newjobs">New jobs</a>
     <a data-page="apply">Apply links</a>
     <a data-page="extraction">Page visits</a>
     <a data-page="proxy">Proxy</a>
@@ -191,6 +192,47 @@
       </table>
       <div id="coPager" class="row small"></div>
     </div>
+  </section>
+
+  <section id="page-newjobs" class="page hidden">
+    <header class="page-head">
+      <h1>New jobs</h1>
+      <div class="actions">
+        <button id="btnNjRun" class="primary">Run now</button>
+        <button id="btnNjFeeds">Update feeds from companies</button>
+        <button id="btnNjApply">Send saved to Apply links</button>
+        <button id="btnNjExport">Export (Excel CSV)</button>
+      </div>
+    </header>
+    <p class="muted small">Student jobs in Germany, collected twice a day by your own job server from public company job feeds and <a class="ext" href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a>. No search engine is used. The server also works while Chrome is closed.</p>
+    <p id="njMsg" class="small err"></p>
+    <div class="grid" id="njCards"></div>
+    <div class="card">
+      <div class="row wrap">
+        <select id="njDays"><option value="1">Last day</option><option value="2" selected>Last 2 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="0">Any date</option></select>
+        <select id="njType"><option value="werkstudent">Werkstudent</option><option value="internship">Internship</option><option value="thesis">Thesis</option><option value="">All types</option></select>
+        <select id="njCategory"><option value="">All fields</option><option value="data">Data</option><option value="ml">AI / machine learning</option><option value="software">Software</option><option value="other">Other</option></select>
+        <select id="njVerdict"><option value="match">Good matches</option><option value="unclear">Unclear</option><option value="">Both</option></select>
+        <select id="njStatus"><option value="">Not hidden</option><option value="new">New</option><option value="saved">Saved</option><option value="applied">Applied</option><option value="hidden">Hidden</option></select>
+        <select id="njSource"><option value="">All sources</option></select>
+        <input id="njSearch" type="search" placeholder="Search job, company or place" class="grow">
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Job</th><th>Location</th><th>Posted</th><th>Match</th><th>Apply</th><th></th></tr></thead>
+        <tbody id="njRows"></tbody>
+      </table>
+      <div id="njPager" class="row small"></div>
+    </div>
+    <details class="card"><summary>Sources</summary>
+      <table class="tbl"><thead><tr><th>Company</th><th>System</th><th>Last run</th><th>Student jobs</th><th>State</th><th></th></tr></thead><tbody id="njFeeds"></tbody></table>
+    </details>
+    <details class="card" id="njConnect"><summary>Job server connection</summary>
+      <div class="row wrap">
+        <label>Address <input id="njUrl" type="url" placeholder="http://100.x.y.z:8765"></label>
+        <label>Token <input id="njToken" type="password" autocomplete="off"></label>
+        <button id="btnNjSave" class="primary">Save and connect</button>
+      </div>
+    </details>
   </section>
 
   <section id="page-apply" class="page hidden">

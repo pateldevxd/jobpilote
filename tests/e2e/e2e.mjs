@@ -443,6 +443,44 @@ async function main() {
   const apExp = await evalIn("window.__dp.exportApply('excel')");
   check('Apply links page and export show the apply links', () => { assert.ok(apText.includes('Jetzt bewerben')); assert.ok(apExp.content.startsWith('\uFEFFCompany;Job;Job page;Apply link;')); assert.ok(apExp.content.includes('https://acme.jobs.personio.de/job/9?display=de')); assert.ok(apExp.content.includes('jobs@apply-test.de')); });
 
+  console.log('New jobs');
+  const T = 'e2e-secret-token';
+  const jobServer = spawn('python3', ['-B', path.join(ROOT, 'tests/e2e/job_server.py'), T], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    const srv = await new Promise((ok, fail) => { jobServer.stdout.once('data', (d) => ok(String(d).trim())); jobServer.once('exit', () => fail(new Error('job server did not start'))); });
+    const setServer = (token) => evalIn(`import('./lib/settings.js').then(m => m.saveSettings({ server: { url: '${srv}', token: '${token}' } }))`);
+    const njText = () => evalIn('document.getElementById("njRows").textContent');
+    await setServer('wrong');
+    await evalIn(`document.querySelector('#nav a[data-page=newjobs]').click()`);
+    await waitFor(async () => (await evalIn('document.getElementById("njMsg").textContent')).includes('refused the token'), 10000, 'token error');
+    await setServer(T);
+    await cmd('settingsChanged');
+    await evalIn(`window.__dp.show('newjobs')`);
+    await waitFor(async () => (await njText()).includes('Data Analytics'), 10000, 'new jobs');
+    const njFirst = await njText();
+    const setSel = (id, v) => evalIn(`(() => { const s = document.getElementById('${id}'); s.value = '${v}'; s.onchange(); })()`);
+    await setSel('njType', '');
+    const njAll = await njText();
+    check('New jobs: wrong token refused, good Werkstudent matches of the last 2 days shown first', () => { assert.ok(!/Old Ad|Praktikum|Steuern|Senior/.test(njFirst)); assert.ok(njAll.includes('Praktikum')); });
+    await evalIn(`[...document.querySelectorAll('#njRows tr')].find((r) => r.textContent.includes('Data Analytics')).querySelectorAll('button')[0].click()`);
+    await waitFor(async () => (await njText()).includes('Undo save'), 10000, 'saved job');
+    const sent = await evalIn('window.__dp.newJobsToApply()');
+    const again = await evalIn('window.__dp.newJobsToApply()');
+    const njAp = (await db('applies')).find((a) => a.via === 'New jobs');
+    check('Saved job handed to Apply links once, with its apply link', () => { assert.deepEqual([sent.added, again.added], [1, 0]); assert.equal(njAp.status, 'found'); assert.equal(njAp.applyUrl, 'https://jobs.example.de/1/apply'); });
+    await evalIn(`window.__dp.db.put('companies', { key: 'feedtest', company: 'Feed Test', status: 'found', careerUrl: 'https://feedtest.jobs.personio.de/', ads: 1, sampleUrls: [], domains: [] })`);
+    await evalIn(`document.getElementById('btnNjFeeds').click()`);
+    await waitFor(async () => (await evalIn('document.getElementById("njFeeds").textContent')).includes('feedtest') || (await evalIn('document.getElementById("njFeeds").textContent')).includes('Feed Test'), 10000, 'feed from company').then(() => check('Company on Personio becomes a job feed', () => {}));
+    const njExp = await evalIn('window.__dp.exportNewJobs()');
+    check('New jobs export', () => { assert.ok(njExp.content.startsWith('\uFEFFCompany;Job;Location;Posted;')); assert.ok(njExp.content.includes('Data Analytics')); });
+    const leak = JSON.stringify([await db('logs'), await evalIn('window.__dp.buildDiagnostics()'), await evalIn("window.__dp.exportData('report', 'json')")]);
+    check('Server token is in no log, diagnostics or report', () => assert.ok(!leak.includes(T)));
+    if (process.env.E2E_SHOT) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }, dash);
+      fs.writeFileSync(process.env.E2E_SHOT, Buffer.from((await cdp.send('Page.captureScreenshot', {}, dash)).data, 'base64'));
+    }
+  } finally { jobServer.kill(); }
+
   const logs = await db('logs');
   check('Logs contain no proxy password', () => assert.ok(!JSON.stringify(logs).includes('dppass')));
 

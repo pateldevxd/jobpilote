@@ -23,6 +23,13 @@
 - Company detection on a real export (70 links, 2026-12-14): a company for all 40 non-job-board links; the 30 job-board pages correctly get none.
 - Real Webshare proxy (Germany, Direct Connection list): the dashboard Test passed on 2026-12-14 (reported by the user).
 
+## New jobs feed (2026-12-25)
+- Server tests (`cd server && python3 -m unittest`): adapters, filter, storage, pausing after HTTP 429, API and token. The browser test runs the real server with made-up jobs.
+- Checked live on 2026-12-25: Greenhouse, Lever, Ashby, Personio, SmartRecruiters and Arbeitnow. Recruitee: tested with made-up data only.
+- Left out: **Bundesagentur für Arbeit** (no official API; the community-documented v4 address answered 403), **Adzuna** (needs your own key).
+- Different from the first plan: collecting runs on the job server instead of inside Chrome.
+- Not built yet: AI filter for unclear jobs, notifications, run times and search terms in Settings.
+
 ## Not tested
 - "Use the proxy for all page visits" with the real Webshare list (tested with two local test proxies).
 - The career-page finder on real company websites (tested only against the local test site).

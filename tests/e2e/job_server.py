@@ -1,0 +1,26 @@
+"""The real job server with a few made-up jobs, for the browser test. Prints its address."""
+import json
+import os
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-e2e-")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
+import api, collect, feeds, store  # noqa: E401, E402
+
+
+def ad(n, title, days):
+    posted = datetime.now(timezone.utc) - timedelta(days=days)
+    return {"id": n, "title": title, "location": {"name": "Berlin"}, "absolute_url": f"https://jobs.example.de/{n}/apply", "content": "", "first_published": posted.isoformat()}
+
+
+db = store.connect()
+store.add_feeds(db, [feeds.make_feed("greenhouse", "example", "Example GmbH")])
+jobs = [ad(1, "Werkstudent Data Analytics", 1), ad(2, "Praktikum Machine Learning", 1), ad(3, "Werkstudent Steuern", 1), ad(4, "Senior Data Engineer", 1), ad(5, "Werkstudent Python Old Ad", 6)]
+collect.run(db, lambda url: json.dumps({"jobs": jobs}))
+db.close()
+server = api.make_server("127.0.0.1", 0, sys.argv[1])
+print(f"http://127.0.0.1:{server.server_port}", flush=True)
+server.serve_forever()
