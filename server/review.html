@@ -35,7 +35,7 @@ nav button{flex:1;font-size:13px;padding:8px 2px;max-width:220px;background:none
 const $ = (id) => document.getElementById(id);
 // The home-screen icon keeps the address it was made from, so the key may come from "#key=..." (never sent to the server).
 let token = new URLSearchParams(location.hash.slice(1)).get('key') || localStorage.getItem('token') || '', apps = [], me = {}, info = null, tab = 'check', timer;
-const TABS = { check: ['Check', 'Read the CV and letter, then accept or skip.', ['ready', 'failed', 'queued']], send: ['Auto', 'Jobpilot fills in and sends these by itself.', ['approved']], hand: ['By hand', 'These sites ask for a CAPTCHA or need you. Send them yourself: about 2 minutes each.', ['approved']], done: ['Done', 'Sent and skipped applications.', ['sent', 'skipped']], me: ['My info', 'The laptop extension fills application forms with this. Orange fields are still empty.', []] };
+const TABS = { check: ['Check', 'Read the CV and letter, then accept or skip.', ['ready', 'failed', 'queued']], send: ['Auto', 'Jobpilot fills in and sends these by itself.', ['approved']], hand: ['By hand', 'These sites ask for a CAPTCHA or need you. If a site refuses the CAPTCHA here, open it and send it yourself.', ['approved']], done: ['Done', 'Sent and skipped applications.', ['sent', 'skipped']], me: ['My info', 'The laptop extension fills application forms with this. Orange fields are still empty.', []] };
 function say(text) { $('msg').textContent = text; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('msg').hidden = true; }, 3500); }
 async function api(path, body) {
   let r, d;
@@ -58,8 +58,8 @@ function card(a) {
   const top = [el('h2', { textContent: a.title }), el('p', { className: 'dim', textContent: [a.company, a.location, a.open ? '' : 'no longer online'].filter(Boolean).join(' · ') }), a.note && el('p', { className: 'dim', textContent: a.note })];
   if (a.status === 'queued') return el('article', {}, ...top, el('p', { className: 'dim', textContent: 'The CV is being written\u2026' }));
   if (a.status === 'ready' || a.status === 'failed') return el('article', {}, ...top, docs, row(link(a.url, 'Read the job ad', 'wide'), a.status === 'ready' && button('Accept', decide(a, 'approved', 'Accepted. It is under Send now.'), 'yes'), button('Skip', decide(a, 'skipped', 'Skipped.'), a.status === 'ready' ? '' : 'wide')));
-  if (a.status === 'approved') return el('article', {}, ...top, a.by_hand ? '' : row(button('Fill in the form', () => openLive(a), 'yes wide')),
-    el('details', { open: a.by_hand }, el('summary', { textContent: a.by_hand ? 'Send it yourself' : 'Do it by hand instead' }),
+  if (a.status === 'approved') return el('article', {}, ...top, row(button(a.by_hand ? 'Fill it in, I solve the CAPTCHA' : 'Fill in the form', () => openLive(a), 'yes wide')),
+    el('details', {}, el('summary', { textContent: a.by_hand ? 'Send it yourself' : 'Do it by hand instead' }),
     el('h3', { textContent: '1. Save both files' }), el('p', { className: 'dim', textContent: 'Open each one, tap Share, then \u201cSave to Files\u201d.' }), docs,
     el('h3', { textContent: '2. Open the form and apply' }), row(link(a.send_url, 'Open application form', 'yes wide')),
     el('h3', { textContent: 'Tap to copy' }), ...copies(),
