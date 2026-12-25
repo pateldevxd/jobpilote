@@ -53,14 +53,19 @@ const review=()=>{history.pushState(0,'','/apply/review');E('<h1>Prüfen Sie Ihr
 
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
-        page = {"/refused": "<form><input name=a value=1><button type=button onclick=\"window.n=1\">Bewerbung absenden</button></form>Ihr Browser oder Ihr Netzwerk blockiert die Sicherheitsprüfung.", "/apply/cv": JOIN.replace("PORT", str(self.server.server_port)), "/late": LATE % self.server.server_port, "/slow": LATE % self.server.server_port, "/token": (LATE % self.server.server_port).replace("box.innerHTML=''}", "box.innerHTML='<textarea hidden name=h-captcha-response>x</textarea>'}"), "/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
+        page = {"/reject": "<html lang=en><form id=f><label>First name * <input name=n required></label><button>Submit</button></form><script>f.onsubmit=(e)=>{e.preventDefault();fetch('/bad',{method:'POST',body:n.value})};const n=f.n</script>", "/refused": "<form><input name=a value=1><button type=button onclick=\"window.n=1\">Bewerbung absenden</button></form>Ihr Browser oder Ihr Netzwerk blockiert die Sicherheitsprüfung.", "/apply/cv": JOIN.replace("PORT", str(self.server.server_port)), "/late": LATE % self.server.server_port, "/slow": LATE % self.server.server_port, "/token": (LATE % self.server.server_port).replace("box.innerHTML=''}", "box.innerHTML='<textarea hidden name=h-captcha-response>x</textarea>'}"), "/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
         self.wfile.write(page.encode())
 
     def do_POST(self):
-        SENT.append(self.rfile.read(int(self.headers["Content-Length"])).decode())
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        if self.path == "/bad":
+            self.send_response(422)
+            self.end_headers()
+            return self.wfile.write(json.dumps({"error": f"phone of {body} is invalid", "name": body}).encode())
+        SENT.append(body)
         self.path = "/none"
         self.do_GET()
 
@@ -247,11 +252,21 @@ def join():
     print("JOIN: all checks passed")
 
 
+def refused():
+    """The site's reason for not taking the form goes to the log, without personal details."""
+    me = {"values": {**ME["values"], "first_name": "Adalbert", "auto_send": "yes"}, "extra": []}
+    v = live.start({**APP, "send_url": APP["send_url"].replace("/job", "/reject")}, lambda: me, lambda n: (n + ".pdf", b"%PDF"), https_only=False)
+    wait(lambda: v.said, "reason", 40)
+    assert "HTTP 422" in v.said and "is invalid" in v.said and "Adalbert" not in v.said, v.said
+    live.stop()
+    print("refusal: all checks passed")
+
+
 def everything():
     """Each part in its own process with its own browser, all at once: they mostly wait."""
     import subprocess
-    parts = [subprocess.Popen([sys.executable, "-B", __file__, name]) for name in ("view", "automatic", "late", "slow", "join")]
+    parts = [subprocess.Popen([sys.executable, "-B", __file__, name]) for name in ("view", "automatic", "late", "slow", "join", "refused")]
     sys.exit(1 if sum(p.wait() != 0 for p in parts) else 0)
 
 
-{"serve": serve, "view": main, "automatic": automatic, "late": late, "slow": slow, "join": join}.get((sys.argv + [""])[1], everything)()
+{"serve": serve, "view": main, "automatic": automatic, "late": late, "slow": slow, "join": join, "refused": refused}.get((sys.argv + [""])[1], everything)()

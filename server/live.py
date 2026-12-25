@@ -206,7 +206,7 @@ class Live:
         self.hosts, self.used, self.page, self.brain = set(), time.time(), None, None
         self.input, self.mouse, self.at = threading.Lock(), False, (0, 0)
         google = store.DATA / "google-profile"  # you logged in there once yourself
-        self.google, self.join_done, self.said, self.taps = google.exists(), {}, "", 0
+        self.google, self.join_done, self.said, self.taps, self.posts = google.exists(), {}, "", 0, {}
         self.chrome = Chrome(google if self.google else store.DATA / "browser", self.event, keep=self.google)
         threading.Thread(target=self.open, daemon=True).start()
 
@@ -230,6 +230,7 @@ class Live:
             self.page = self.tab()
             send("Page.enable", session=self.page)
             send("Runtime.enable", session=self.page)
+            send("Network.enable", {"maxPostDataSize": 0}, self.page)
             send("Emulation.setDeviceMetricsOverride", {"width": self.width, "height": self.height, "deviceScaleFactor": 0, "mobile": True}, self.page)
             send("Emulation.setTouchEmulationEnabled", {"enabled": True}, self.page)
             send("Runtime.addBinding", {"name": "jobpilotAsk", "executionContextName": WORLD}, self.page)
@@ -392,9 +393,30 @@ class Live:
             self.need = []
             if self.state == "opening":
                 self.hosts.add(urlsplit(p["frame"]["url"]).hostname)
+        elif kind == "Network.requestWillBeSent" and self.send_pressed and p["request"]["method"] in ("POST", "PUT", "PATCH"):
+            self.posts[p["requestId"]] = [urlsplit(p["request"]["url"]), 0]
+        elif kind == "Network.responseReceived" and p["requestId"] in self.posts:
+            self.posts[p["requestId"]][1] = p["response"]["status"]
+        elif kind in ("Network.loadingFinished", "Network.loadingFailed") and p["requestId"] in self.posts:
+            url, status = self.posts.pop(p["requestId"])
+            if (status >= 400 or not status) and not re.search(r"captcha|cloudflare|sentry|analytics|google|datadog", url.netloc + url.path):
+                threading.Thread(target=self.refusal, args=(p["requestId"], url, status), daemon=True).start()
         elif kind == "Page.javascriptDialogOpening":
             self.message = p.get("message", "")[:300]
             threading.Thread(target=self.quiet, args=("Page.handleJavaScriptDialog", {"accept": p.get("type") in ("alert", "beforeunload")}), daemon=True).start()
+
+    def refusal(self, request, url, status):
+        """Why the site did not take the form: for the log, without your details."""
+        try:
+            r = self.chrome.send("Network.getResponseBody", {"requestId": request}, self.page)
+            text = base64.b64decode(r["body"]).decode("utf-8", "replace") if r.get("base64Encoded") else r["body"]
+        except ValueError:
+            text = ""
+        me = self.me()
+        for x in [*me["values"].values(), *[e["answer"] for e in me["extra"]]]:
+            if len(str(x)) > 3:
+                text = text.replace(str(x), "...")
+        self.said = f"{url.netloc}{url.path[:80]} HTTP {status} " + re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", text))[:300]
 
     def quiet(self, method, params):
         try:
