@@ -71,23 +71,25 @@ if (!e) return false; e.click(); return true; })()"""
 class Chrome:
     """Chrome's DevTools protocol over a pipe."""
 
-    def __init__(self, folder, on_event):
+    def __init__(self, folder, on_event, keep=False):
+        """keep: the profile with your Google login. It is never emptied."""
         path = os.environ.get("CHROME_PATH") or shutil.which("google-chrome") or shutil.which("chromium")
         if not path:
             raise ValueError("Chrome is not installed on the job server")
-        shutil.rmtree(folder, ignore_errors=True)
-        folder.mkdir(mode=0o700, parents=True)
+        if not keep:
+            shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(mode=0o700, parents=True, exist_ok=keep)
         to_r, to_w = os.pipe()
         from_r, from_w = os.pipe()
         for fd in (to_r, from_w):
             os.set_inheritable(fd, True)
         self.proc = subprocess.Popen(["bash", "-c", f'exec "$@" 3<&{to_r} 4>&{from_w}', "chrome", path, "--headless=new", "--remote-debugging-pipe", f"--user-data-dir={folder}",
-                                      "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-gpu", "--force-device-scale-factor=2", "--renderer-process-limit=4", "about:blank"],
+                                      "--no-first-run", "--no-default-browser-check", "--disable-sync", "--password-store=basic", "--disable-gpu", "--force-device-scale-factor=2", "--renderer-process-limit=4", "about:blank"],
                                      pass_fds=(to_r, from_w), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(to_r)
         os.close(from_w)
         self.w, self.r = os.fdopen(to_w, "wb", buffering=0), os.fdopen(from_r, "rb")
-        self.folder, self.on_event = folder, on_event
+        self.folder, self.on_event, self.keep = folder, on_event, keep
         self.lock, self.n, self.waiting, self.closed = threading.Lock(), 0, {}, False
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -150,7 +152,8 @@ class Chrome:
                 f.close()
             except OSError:
                 pass
-        shutil.rmtree(self.folder, ignore_errors=True)
+        if not self.keep:
+            shutil.rmtree(self.folder, ignore_errors=True)
 
 
 def fill_js():
