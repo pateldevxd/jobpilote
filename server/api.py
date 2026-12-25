@@ -1,6 +1,7 @@
 """Private JSON API for the DorkPilot extension. Standard library only.
 
-Every request needs "Authorization: Bearer <token>". Listen on the Tailscale address, never on a public one.
+Every request except the empty page at / needs "Authorization: Bearer <token>". Listen on the Tailscale address, never on a public one.
+  GET  /                            page to read and accept applications (holds no data, asks for the token)
   GET  /status                      last run, running, counts
   GET  /jobs?days=2&hidden=1        jobs, newest first
   POST /jobs/status {keys, status}  new | seen | saved | applied | hidden
@@ -155,7 +156,18 @@ def make_server(host, port, token, connect=store.connect):
             self.end_headers()
             self.wfile.write(body)
 
+        def page(self):
+            body = (Path(__file__).parent / "review.html").read_bytes()
+            self.send_response(200)
+            for k, v in (("Content-Type", "text/html; charset=utf-8"), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"), ("X-Frame-Options", "DENY"),
+                         ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'")):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
         def handle_request(self):
+            if self.command == "GET" and self.path == "/":
+                return self.page()
             given = self.headers.get("Authorization") or ""
             if not hmac.compare_digest(given.encode(), ("Bearer " + token).encode()):
                 self.close_connection = True
