@@ -53,7 +53,7 @@ const review=()=>{history.pushState(0,'','/apply/review');E('<h1>Prüfen Sie Ihr
 
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
-        page = {"/apply/cv": JOIN.replace("PORT", str(self.server.server_port)), "/late": LATE % self.server.server_port, "/slow": LATE % self.server.server_port, "/token": (LATE % self.server.server_port).replace("box.innerHTML=''}", "box.innerHTML='<textarea hidden name=h-captcha-response>x</textarea>'}"), "/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
+        page = {"/refused": "<form><input name=a value=1><button type=button onclick=\"window.n=1\">Bewerbung absenden</button></form>Ihr Browser oder Ihr Netzwerk blockiert die Sicherheitsprüfung.", "/apply/cv": JOIN.replace("PORT", str(self.server.server_port)), "/late": LATE % self.server.server_port, "/slow": LATE % self.server.server_port, "/token": (LATE % self.server.server_port).replace("box.innerHTML=''}", "box.innerHTML='<textarea hidden name=h-captcha-response>x</textarea>'}"), "/step1": STEP1, "/auto": AUTO % self.server.server_port, "/none": "<p>Thank you for your application", "/job": JOB, "/form": FORM % self.server.server_port, "/box": BOX}.get(self.path.split("?")[0], "")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -239,6 +239,10 @@ def join():
     wait(lambda: v.sent, "JOIN sent", 20)
     got = v.ev("window.log")
     assert got == ["cv_new.pdf", "letter_new.pdf", "Ich habe eine befristete Arbeitserlaubnis", "Sofort", "Gut (B2)", "16", "+49017612345"], got
+    live.stop()
+    v = live.start({**APP, "send_url": APP["send_url"].replace("/job", "/refused")}, lambda: me, lambda n: (n + ".pdf", b"%PDF"), https_only=False)
+    wait(lambda: v.state == "error", "a refusal ends it")
+    assert v.error == live.REFUSED and not v.ev("window.n || 0")
     live.stop()
     print("JOIN: all checks passed")
 

@@ -56,7 +56,8 @@ const send = buttons.find((e) => /^(send|submit|absenden|abschicken|apply|bewerb
 const next = buttons.find((e) => /^(weiter|continue|next|next step|nächster schritt)$/i.test(text(e)));
 const review = /\\/apply\\/review$/.test(location.pathname); // JOIN: everything on one page, without fields
 const b = fields.length || review ? send || next : null;
-return { need, captcha, solved: tokens.some((e) => !!e.value), fields: location.pathname + '|' + fields.map((e) => e.name || e.id || '').join(','), count: fields.length || +review, button: b ? (b === send ? 'send' : 'next') : '',
+const refused = /(blockiert die Sicherheitsprüfung|(blocks|blocking) the security (check|verification))/i.test(document.body ? document.body.innerText : '');
+return { need, captcha, refused, solved: tokens.some((e) => !!e.value), fields: location.pathname + '|' + fields.map((e) => e.name || e.id || '').join(','), count: fields.length || +review, button: b ? (b === send ? 'send' : 'next') : '',
   thanks: /thank you|thanks for (applying|your)|vielen dank|danke für|application (was |has been )?(submitted|received|sent)|bewerbung (wurde |ist )?(erfolgreich |bei uns )*(gesendet|versendet|eingegangen|übermittelt|abgeschickt)/i.test(document.body ? document.body.innerText : ''),
   text: b ? text(b) : '' }; })"""
 # Middle of the button, or null when something lies over it.
@@ -91,6 +92,7 @@ MESSAGE = """((want) => { const e = [...document.querySelectorAll('button,input[
 const r = e.getBoundingClientRect(); let t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (!t || e.contains(t)) return '';
 for (; t && t !== document.body && !t.contains(e); t = t.parentElement) { const b = [...t.querySelectorAll('button')].filter((x) => !x.textContent.trim() || /^(×|x|ok|close|schließen)$/i.test(x.textContent.trim())); if (b.length === 1) { const s = t.innerText.replace(/\\s+/g, ' ').slice(0, 160); b[0].click(); return s || 'message'; } }
 return ''; })"""
+REFUSED = "This website does not accept the browser on the job server. Please send it from your phone: Do it by hand instead."
 CLOUDFLARE = "https://challenges.cloudflare.com/"
 COUNTDOWN = 5
 PUZZLE_LIFE = 110  # seconds; a CAPTCHA closes by itself after about 2 minutes, solved or not
@@ -316,6 +318,8 @@ class Live:
             except ValueError:
                 last = None  # between two pages
                 continue
+            if s["refused"]:  # their decision: no second try, no way around it
+                raise ValueError(REFUSED)
             if not s["captcha"] and not s["solved"] and self.hidden_captcha():
                 s["captcha"] = "todo"
             need = list(dict.fromkeys(self.need + s["need"])) if s["count"] else []
