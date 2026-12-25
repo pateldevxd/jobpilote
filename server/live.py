@@ -52,10 +52,11 @@ const captcha = puzzle || ((frames.length || boxes.length) && !tokens.some((e) =
 const fields = [...document.querySelectorAll('input:not([type=hidden]),select,textarea,[role=radio]:not(input)')].filter((e) => (seen(e) || (e.type === 'file' && e.parentElement && seen(e.parentElement))) && !e.closest('footer') && !/captcha|turnstile/.test(e.name));
 const buttons = [...document.querySelectorAll('button,input[type=submit]')].filter((e) => seen(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && !e.closest('footer'));
 const text = (e) => (e.value || e.textContent).replace(/\\s+/g, ' ').trim();
-const send = buttons.find((e) => /^(send|submit|absenden|abschicken|apply|bewerben|jetzt bewerben)( (now|application|my application|your application))?$|^bewerbung (jetzt )?(ab)?(senden|schicken|einreichen)$|^(jetzt )?absenden$/i.test(text(e)));
+const send = buttons.find((e) => /^(send|submit|absenden|abschicken|apply|bewerben|jetzt bewerben)( (now|application|my application|your application))?$|^bewerbung (jetzt )?(ab)?(senden|schicken|einreichen)$|^(jetzt )?absenden$|^(bestätigen|confirm) (&|und|and) (bewerben|apply)$/i.test(text(e)));
 const next = buttons.find((e) => /^(weiter|continue|next|next step|nächster schritt)$/i.test(text(e)));
-const b = fields.length ? send || next : null;
-return { need, captcha, solved: tokens.some((e) => !!e.value), fields: location.pathname + '|' + fields.map((e) => e.name || e.id || '').join(','), count: fields.length, button: b ? (b === send ? 'send' : 'next') : '',
+const review = /\\/apply\\/review$/.test(location.pathname); // JOIN: everything on one page, without fields
+const b = fields.length || review ? send || next : null;
+return { need, captcha, solved: tokens.some((e) => !!e.value), fields: location.pathname + '|' + fields.map((e) => e.name || e.id || '').join(','), count: fields.length || +review, button: b ? (b === send ? 'send' : 'next') : '',
   thanks: /thank you|thanks for (applying|your)|vielen dank|danke für|application (was |has been )?(submitted|received|sent)|bewerbung (wurde |ist )?(erfolgreich |bei uns )*(gesendet|versendet|eingegangen|übermittelt|abgeschickt)/i.test(document.body ? document.body.innerText : ''),
   text: b ? text(b) : '' }; })"""
 # Middle of the button, or null when something lies over it.
@@ -73,9 +74,9 @@ if (/accountchooser/.test(location.pathname)) return mine ? go(mine, 'account') 
 const next = all('button').find((e) => /^(continue|weiter|fortfahren)$/i.test(T(e)));
 if (next && /oauth|consent/.test(location.pathname) && /email address|e-mail-adresse/i.test(text) && !/drive|calendar|kalender|contacts|kontakte|delete|löschen|manage|verwalten|send email|read, compose/i.test(text)) return go(next, 'agree');
 return { what: 'other' }; })"""
-# JOIN keeps the CV of your last application. It is taken out, then the one for this job goes in.
-JOIN_CV = """(async (file) => { const wait = (n) => new Promise((r) => setTimeout(r, n));
-if (!/^(join\\.com|127\\.0\\.0\\.1)$/.test(location.hostname) || !/\\/apply\\/cv$/.test(location.pathname)) return '';
+# JOIN keeps the files of your last application. They are taken out, then the ones for this job go in.
+JOIN_FILE = """(async (file) => { const wait = (n) => new Promise((r) => setTimeout(r, n));
+if (!/^(join\\.com|127\\.0\\.0\\.1)$/.test(location.hostname) || !location.pathname.endsWith('/apply/' + file.step)) return '';
 const input = () => document.querySelector('input[type=file]');
 if (!input()) { const m = document.querySelector('button[id^="menu:"][id$=":trigger"]'); if (!m) return 'wait'; m.click(); await wait(1200);
   const x = document.querySelector('[role=menuitem][id$="remove-file"]'); if (!x) return 'stuck'; x.click();
@@ -83,6 +84,7 @@ if (!input()) { const m = document.querySelector('button[id^="menu:"][id$=":trig
 const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(file.pdf), (c) => c.charCodeAt(0))], file.name, { type: 'application/pdf' }));
 const i = input(); i.files = d.files; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }));
 for (let n = 0; n < 28 && input(); n++) await wait(300); return input() ? 'stuck' : 'done'; })"""
+JOIN_STEPS = {"cv": "cv", "coverLetter": "letter"}
 JOIN_NEXT = """(() => { const b = [...document.querySelectorAll('button')].find((e) => /^(weiter|continue|next)$/i.test(e.textContent.trim()) && !e.disabled); if (!b) return false; b.click(); return true; })()"""
 COUNTDOWN = 5
 PUZZLE_LIFE = 110  # seconds; a CAPTCHA closes by itself after about 2 minutes, solved or not
@@ -196,7 +198,7 @@ class Live:
         self.hosts, self.used, self.page, self.brain = set(), time.time(), None, None
         self.input, self.mouse, self.at = threading.Lock(), False, (0, 0)
         google = store.DATA / "google-profile"  # you logged in there once yourself
-        self.google, self.cv = google.exists(), ""
+        self.google, self.join_done = google.exists(), {}
         self.chrome = Chrome(google if self.google else store.DATA / "browser", self.event, keep=self.google)
         threading.Thread(target=self.open, daemon=True).start()
 
@@ -254,14 +256,15 @@ class Live:
             self.message = f"Tap Yes in your Gmail app, then {g['number']}." if g.get("number") else ""
         return True
 
-    def join_cv(self):
-        """-> True while JOIN's page for the CV is open"""
-        if self.cv == "done" or not self.app["lang"]:
+    def join_file(self):
+        """-> True while JOIN's page for the CV or the letter is open"""
+        step = self.ev("(/\\/apply\\/(cv|coverLetter)$/.exec(location.pathname) || [])[1] || ''")
+        if not step or step in self.join_done or not self.app["lang"]:
             return False
-        name, pdf = self.file("cv")
-        r = self.ev(f"{JOIN_CV}({json.dumps({'name': name, 'pdf': base64.b64encode(pdf).decode()})})")
+        name, pdf = self.file(JOIN_STEPS[step])
+        r = self.ev(f"{JOIN_FILE}({json.dumps({'step': step, 'name': name, 'pdf': base64.b64encode(pdf).decode()})})")
         if r == "done":
-            self.cv, self.filled = "done", self.filled + 1
+            self.join_done[step], self.filled = name, self.filled + 1
             time.sleep(1)
             self.ev(JOIN_NEXT)
         elif r == "stuck":
@@ -276,7 +279,7 @@ class Live:
             time.sleep(1)
             try:
                 self.ev(COOKIES)
-                if self.account() or self.join_cv():
+                if self.account() or self.join_file():
                     continue
                 s = self.ev(f"{STEP}({json.dumps(self.auto)})")
             except ValueError:
@@ -325,6 +328,9 @@ class Live:
                 if time.time() < go:
                     continue
                 go = 0
+                if self.join_done and s["button"] == "send" and not self.ev(f"document.body.innerText.includes({json.dumps(self.join_done.get('cv', '?'))})"):
+                    self.turn, self.message = "look", "This page does not show the CV for this job."
+                    continue
                 with self.input:
                     spot = self.ev(f"{SPOT}({json.dumps(s['text'])})")
                     if not spot:

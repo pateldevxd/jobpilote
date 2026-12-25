@@ -43,12 +43,12 @@ LATE = """<!doctype html><html lang=en><form id=f action="/sent" method=post><la
 # JOIN: the CV of the last application is still there, then one question per page with drawn radio buttons that are used again.
 JOIN = """<!doctype html><html lang=de><body><form id=f><p>Example GmbH</p><div id=m></div></form><div id=menu></div><script>
 const E=(h)=>{m.innerHTML=h};window.log=[];const btn='<button type=button id="menu:1:trigger" onclick="menu.innerHTML=\\'<div role=menuitem id=x/remove-file>Datei entfernen</div>\\';menu.firstChild.onclick=()=>{menu.innerHTML=\\'\\';up()}">.</button>';
-const cv=(n)=>{window.cv=n;E('<h1>CV</h1><p>'+n+'</p>'+btn+'<button type=button onclick="log.push(window.cv);ask(0)">Weiter</button>')};
+const cv=(n)=>{window.cv=n;E('<h1>CV</h1><p>'+n+'</p>'+btn+'<button type=button onclick="log.push(window.cv);letter()">Weiter</button>')};const letter=()=>{history.pushState(0,'','/apply/coverLetter');E('<h1>Laden Sie Ihr Anschreiben hoch</h1><input type=file onchange="window.lt=this.files[0].name;setTimeout(()=>E(btn+lt+LN),300)">'+LN)};const LN='<button type=button onclick="log.push(window.lt||0);ask(0)">Weiter</button>';
 const up=()=>{E('<h1>Laden Sie Ihren CV hoch</h1><input type=file onchange="const n=this.files[0].name;setTimeout(()=>cv(n),300)">')};
 const Q=[['Welche Arbeitserlaubnis haben Sie in diesem Land (Deutschland)?','Ich habe eine uneingeschränkte Arbeitserlaubnis|Ich bin Staatsbürger:in','Ich habe eine befristete Arbeitserlaubnis|bis zu ihrem Ablauf','Ich habe eine arbeitgebergebundene Arbeitserlaubnis|x','Ich benötige eine Arbeitserlaubnis|x'],['Ab wann können Sie anfangen?','Sofort','Innerhalb von 2 Wochen','Mehr als 3 Monate'],['Wie gut sprichst du Deutsch?','Muttersprache oder verhandlungssicher (C2)','Fließend (C1)','Gut (B2)','Grundkenntnisse (A1–B1)']];
-const ask=(i)=>{history.pushState(0,'','/apply/q'+i);if(i>=Q.length)return E('<h1>Wie hoch ist Ihr erwarteter Bruttostundenlohn in EUR?</h1><input name=salaryExpectationAmount placeholder="Bitte geben Sie einen Betrag ein"><button type=button onclick="log.push(f.salaryExpectationAmount.value);E(\\'<h1>Vielen Dank</h1>\\')">Bewerbung absenden</button>');
+const ask=(i)=>{history.pushState(0,'','/apply/q'+i);if(i>=Q.length)return E('<h1>Wie hoch ist Ihr erwarteter Bruttostundenlohn in EUR?</h1><input name=salaryExpectationAmount placeholder="Bitte geben Sie einen Betrag ein"><button type=button onclick="log.push(f.salaryExpectationAmount.value);review()">Weiter</button>');
 if(i===0||!m.querySelector('[role=radio]'))E('<h1></h1><div id=o></div>');m.querySelector('h1').textContent=Q[i][0];o.replaceChildren(...Q[i].slice(1).map((t,n)=>{const d=o.children[n]||document.createElement('div');d.setAttribute('role','radio');d.setAttribute('aria-checked','false');d.innerHTML=t.split('|').map(x=>'<p>'+x+'</p>').join('');d.onclick=()=>{d.setAttribute('aria-checked','true');log.push(t.split('|')[0]);setTimeout(()=>ask(i+1),300)};return d}))};
-cv('old.pdf');</script>"""
+const review=()=>{history.pushState(0,'','/apply/review');E('<h1>Prüfen Sie Ihre Bewerbung</h1><p>'+window.cv+'</p><button type=button onclick="log.push(1);history.pushState(0,0,\\'/apply/success\\');E(\\'<h1>Vielen Dank</h1>\\')">Bestätigen & bewerben</button>')};cv('old.pdf');</script>"""
 
 
 class Site(BaseHTTPRequestHandler):
@@ -234,7 +234,7 @@ def join():
     v = live.start({**APP, "send_url": APP["send_url"].replace("/job", "/apply/cv")}, lambda: me, lambda n: (n + "_new.pdf", b"%PDF"), https_only=False)
     wait(lambda: v.sent, "JOIN sent", 45)
     got = v.ev("window.log")
-    assert got == ["cv_new.pdf", "Ich habe eine befristete Arbeitserlaubnis", "Sofort", "Gut (B2)", "16"], got
+    assert got == ["cv_new.pdf", "letter_new.pdf", "Ich habe eine befristete Arbeitserlaubnis", "Sofort", "Gut (B2)", "16", 1], got
     live.stop()
     print("JOIN: all checks passed")
 
