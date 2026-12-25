@@ -7,14 +7,19 @@ import store
 
 YES_NO = ("yes", "no")
 LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2", "fluent", "native")
-# key, label, kind (text | date | month | number | a tuple of choices), group, hint
+PERMITS = ("I do not need one", "I have a visa or residence permit", "I do not have one yet")
+# Chosen from the questions on 28 real application forms (December 2026).
+# key, label, kind (text | textarea | date | month | number | a tuple of choices), group, hint
 FIELDS = [
     ("salutation", "Salutation", ("Mr", "Ms", "none"), "About you", ""),
     ("first_name", "First name", "text", "About you", ""),
     ("last_name", "Last name", "text", "About you", ""),
     ("birth_date", "Date of birth", "date", "About you", ""),
     ("birth_place", "Place of birth", "text", "About you", ""),
+    ("birth_country", "Country of birth", "text", "About you", ""),
     ("nationality", "Nationality", "text", "About you", ""),
+    ("gender", "Gender", ("male", "female", "non-binary", "prefer not to say"), "About you", "Some forms ask for it"),
+    ("driving", "Driving licence class B?", YES_NO, "About you", ""),
     ("email", "Email", "text", "Contact", ""),
     ("phone", "Phone", "text", "Contact", "With country code, e.g. +49"),
     ("street", "Street and number", "text", "Contact", ""),
@@ -26,11 +31,23 @@ FIELDS = [
     ("website", "Website or portfolio", "text", "Contact", ""),
     ("permit", "Allowed to work in Germany?", YES_NO, "Work", ""),
     ("sponsorship", "Do you need visa sponsorship from the employer?", YES_NO, "Work", ""),
+    ("permit_kind", "Which applies to you?", PERMITS, "Work", "Permission to work in Germany"),
     ("permit_note", "Kind of work or residence permit", "text", "Work", "Used when a form asks for it in words"),
     ("permit_until", "Permit valid until", "date", "Work", ""),
     ("salary_hour", "Pay you ask for, € per hour", "number", "Work", ""),
+    ("salary_month", "Pay you ask for, € gross per month", "number", "Work", "For internships and full-time jobs"),
+    ("salary_year", "Pay you ask for, € gross per year", "number", "Work", "Some forms only accept a yearly amount"),
     ("start", "Earliest start", "date", "Work", "Empty means immediately"),
     ("hours", "Hours per week", "number", "Work", ""),
+    ("notice", "Notice period", "text", "Work", "For example: none"),
+    ("duration", "How long do you want to work there?", "text", "Work", "For example: until the end of my studies"),
+    ("office", "Can you be in the company's office 2–3 days a week?", YES_NO, "Work", "Depends on the city: check it on every form"),
+    ("relocate", "Would you move for a job?", YES_NO, "Work", ""),
+    ("background", "Agree to a background check?", YES_NO, "Work", ""),
+    ("worked_before", "Have you worked for one of these companies before?", YES_NO, "Work", ""),
+    ("referred", "Did an employee recommend you?", YES_NO, "Work", ""),
+    ("last_employer", "Most recent employer", "text", "Work", ""),
+    ("last_job", "Most recent job title", "text", "Work", ""),
     ("enrolled", "Enrolled as a student now?", YES_NO, "Studies", ""),
     ("university", "University", "text", "Studies", ""),
     ("study", "Field of study", "text", "Studies", ""),
@@ -38,10 +55,16 @@ FIELDS = [
     ("study_end", "Studies end", "month", "Studies", ""),
     ("german", "German", LEVELS, "Languages", ""),
     ("english", "English", LEVELS, "Languages", ""),
+    ("strength", "What makes you a strong fit? (English)", "textarea", "In your own words", "At most 3 sentences"),
+    ("strength_de", "What makes you a strong fit? (German)", "textarea", "In your own words", "At most 3 sentences"),
+    ("achievement", "Something impressive you built (English)", "textarea", "In your own words", ""),
+    ("achievement_de", "Something impressive you built (German)", "textarea", "In your own words", ""),
+    ("ai_tools", "How do you use AI tools? Give an example (English)", "textarea", "In your own words", ""),
 ]
 KINDS = {f[0]: f[2] for f in FIELDS}
-OPTIONAL = {"github", "website", "permit_note", "permit_until", "start", "birth_place"}
-SHAPES = {"date": r"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])", "month": r"\d{4}-(0[1-9]|1[0-2])", "number": r"\d{1,4}([.,]\d{1,2})?"}
+OPTIONAL = {"github", "website", "permit_note", "permit_until", "start", "birth_place", "birth_country", "gender", "salary_month", "salary_year", "notice", "duration", "office", "relocate", "last_employer", "last_job",
+            "strength", "strength_de", "achievement", "achievement_de", "ai_tools"}
+SHAPES = {"date": r"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])", "month": r"\d{4}-(0[1-9]|1[0-2])", "number": r"\d{1,6}([.,]\d{1,2})?"}
 
 
 def _path():
@@ -66,7 +89,7 @@ def check(values, extra):
     out = {}
     labels = {f[0]: f[1] for f in FIELDS}
     for k, v in values.items():
-        if k not in KINDS or not isinstance(v, str) or len(v) > 300:
+        if k not in KINDS or not isinstance(v, str) or len(v) > (3000 if KINDS[k] == "textarea" else 300):
             raise ValueError("unknown field or text too long")
         v, kind = v.strip(), KINDS[k]
         if v and (v not in kind if isinstance(kind, tuple) else kind in SHAPES and not re.fullmatch(SHAPES[kind], v)):

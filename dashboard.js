@@ -771,7 +771,7 @@ const meRow = (x = { question: '', answer: '' }) => {
 function drawMe(info) {
   $('meHint').textContent = info.missing.length ? `Still empty: ${info.missing.join(', ')}` : 'Everything is filled in.';
   setChildren($('meFields'), info.fields.map((f) => {
-    const e = f.kind === 'choice' ? h('select', { 'data-key': f.key }, h('option', { value: '' }, 'Choose'), f.options.map((o) => h('option', { value: o }, o))) : h('input', { 'data-key': f.key, type: ['date', 'month'].includes(f.kind) ? f.kind : 'text', autocomplete: 'off' });
+    const e = f.kind === 'choice' ? h('select', { 'data-key': f.key }, h('option', { value: '' }, 'Choose'), f.options.map((o) => h('option', { value: o }, o))) : f.kind === 'textarea' ? h('textarea', { 'data-key': f.key, rows: 4, maxlength: 3000 }) : h('input', { 'data-key': f.key, type: ['date', 'month'].includes(f.kind) ? f.kind : 'text', autocomplete: 'off' });
     e.value = info.values[f.key];
     return h('label', { title: f.hint }, f.label, e);
   }));

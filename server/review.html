@@ -71,7 +71,7 @@ function extraRow(x = { question: '', answer: '' }) {
 function infoForm() {
   const input = (f) => {
     const v = info.values[f.key];
-    const e = f.kind === 'choice' ? el('select', {}, el('option', { value: '', textContent: 'Choose' }), ...f.options.map((o) => el('option', { value: o, textContent: o }))) : el('input', { type: ['date', 'month'].includes(f.kind) ? f.kind : 'text', inputMode: f.kind === 'number' ? 'decimal' : 'text', autocomplete: 'off' });
+    const e = f.kind === 'choice' ? el('select', {}, el('option', { value: '', textContent: 'Choose' }), ...f.options.map((o) => el('option', { value: o, textContent: o }))) : f.kind === 'textarea' ? el('textarea', { rows: 4, maxLength: 3000 }) : el('input', { type: ['date', 'month'].includes(f.kind) ? f.kind : 'text', inputMode: f.kind === 'number' ? 'decimal' : 'text', autocomplete: 'off' });
     e.value = v; e.dataset.key = f.key;
     e.className = !v && !f.optional ? 'need' : '';
     return el('label', {}, f.label, e, f.hint && el('span', { className: 'dim', textContent: f.hint }));

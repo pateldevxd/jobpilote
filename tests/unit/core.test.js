@@ -427,11 +427,11 @@ test('application forms: which detail belongs to which question', async () => {
     'Full name *': 'full_name', 'Vor- und Nachname *': 'full_name', 'First and last name': 'full_name', Vorname: 'first_name', 'Last name': 'last_name', 'E-Mail-Adresse *': 'email', 'Telefonnummer *': 'phone',
     'Earliest entry date? *': 'start', 'What is your earliest possible start date? *': 'start', 'Wann ist dein frühestes Startdatum? ✱': 'start', 'What is your salary expectation? *': 'salary_hour', 'Until when are you registered as a student? *': 'study_end',
     'What is your nationality? *': 'nationality', 'Current location ✱': 'city', 'LinkedIn URL': 'linkedin', 'Straße und Hausnummer': 'street', Hausnummer: 'house',
-    'Name of the employee?': null, 'Current company': null, 'Country of birth': null, 'Current manager name': null, 'What makes you a strong fit for this position? (Max 3 sentences) *': null, 'Gehaltsvorstellung (Jahresgehalt)': null, 'PLZ / Ort': null, 'Why do you want to work here?': null,
+    'Name of the employee?': null, 'Current company': null, 'Country of birth': 'birth_country', 'Current manager name': null, 'What makes you a strong fit for this position? (Max 3 sentences) *': 'strength', 'Gehaltsvorstellung (Jahresgehalt)': 'salary_year', 'PLZ / Ort': null, 'Why do you want to work here?': null,
   };
   for (const [label, want] of Object.entries(cases)) assert.equal(key(label), want, label);
-  const radio = { 'Are you legally authorized to work in Germany? *': 'permit', 'Do you now or in the future require visa sponsorship?': 'sponsorship', 'Do you have the right to work in Switzerland?': null, 'Benötigst du eine Arbeitserlaubnis?': null, 'Are you already an employee of an SGB-SMIT Group company? *': null,
-    'Was the position recommended by an employee of the SGB-SMIT Group?': null, 'Are you willing to undergo a background check? *': null, 'Wie würdest du deine DEUTSCH-KENNTNISSE einschätzen? ✱': 'german', 'Handelt es sich bei dem Praktikum um ein Pflichtpraktikum? ✱': null, 'Bist du aktuell immatrikuliert?': 'enrolled' };
+  const radio = { 'Are you legally authorized to work in Germany? *': 'permit', 'Do you now or in the future require visa sponsorship?': 'sponsorship', 'Do you have the right to work in Switzerland?': null, 'Benötigst du eine Arbeitserlaubnis?': null, 'Are you already an employee of an SGB-SMIT Group company? *': 'worked_before',
+    'Was the position recommended by an employee of the SGB-SMIT Group?': 'referred', 'Are you willing to undergo a background check? *': 'background', 'Wie würdest du deine DEUTSCH-KENNTNISSE einschätzen? ✱': 'german', 'Handelt es sich bei dem Praktikum um ein Pflichtpraktikum? ✱': null, 'Bist du aktuell immatrikuliert?': 'enrolled' };
   for (const [label, want] of Object.entries(radio)) assert.equal(key(label, 'radio'), want, label);
   assert.equal(key('', 'text', { name: 'candidate.firstName' }), 'first_name');
   assert.equal(key('', 'text', { name: 'x1', auto: 'section-a family-name' }), 'last_name');
@@ -461,4 +461,33 @@ test('application forms: options, dates, files and own answers', async () => {
   assert.deepEqual(run(files), []);
   assert.deepEqual(['https://join.com/x', 'https://a.recruitee.com/o', 'http://join.com/', 'https://join.com.evil.de/', 'https://evil-join.com/'].map(isFormHost), [true, true, false, false, false]);
   assert.deepEqual(['https://www.google.com/recaptcha/api2', 'https://newassets.hcaptcha.com/x', 'https://challenges.cloudflare.com/', 'chrome://x', 'https://jobs.x.de/'].map(mayFill), [false, false, false, false, true]);
+});
+
+test('application forms: questions found on 28 real forms', async () => {
+  const { planFill, keyFor } = await import('../../lib/fill.js');
+  const me = { values: { first_name: 'Ada', last_name: 'Test', city: 'Ulm', german: 'B2', english: 'fluent', enrolled: 'yes', permit: 'yes', permit_kind: 'I have a visa or residence permit', salary_hour: '16', salary_year: '45000', worked_before: 'no', referred: 'no', gender: 'female', driving: 'yes', notice: 'none', strength: 'Fit.', strength_de: 'Passt.', phone: '+49 1', study: 'AI', nationality: 'X' } };
+  const one = (label, kind = 'text', options, ctx) => { const [p] = planFill([{ i: 0, label, kind, options, name: '' }], me, { heard: 'Arbeitnow', files: true, ...ctx }); return p && (p.value ?? p.files ?? options[p.option]); };
+  const yn = ['Yes', 'No'];
+  assert.equal(one('Are you currently enrolled in and actively pursuing a PhD program (i.e., not yet graduated/defended)? *', 'select', yn), undefined);
+  assert.equal(one("Are you currently enrolled in a bachelor's or master's program in Germany? *", 'select', yn), 'Yes');
+  const b2 = (l) => one(`Do you have German language skills at ${l} level or higher (required for customer communication)?* (required)`, 'select', ['Please select', ...yn]);
+  assert.deepEqual([b2('B2'), b2('C1')], ['Yes', 'No']);
+  assert.equal(one('3. Which applies to you?', 'radio', ["I don't need a permit to work in this role's location", "I hold a visa or residence permit for this role's location", "I don't currently hold permission to work in this role's location"]), "I hold a visa or residence permit for this role's location");
+  assert.equal(one('Which best describes when you could start at Raisin? *', 'select', ['Immediately Available', '1 Month', '2 Months']), 'Immediately Available');
+  assert.equal(one('When can you start?', 'select', ['Immediately Available', '1 Month']), 'Immediately Available');
+  assert.equal(one('Please enter your annual gross salary expectation', 'number'), '45000');
+  assert.equal(one('Salary expectation (gross/monthly in EUR) *'), undefined);
+  assert.equal(one('Do you currently or have you previously worked for Databricks in the past? *', 'select', ['No', 'Yes - I currently work at Databricks', 'Yes - Previous Intern']), 'No');
+  assert.equal(one('Was the position recommended by an employee of the SGB-SMIT Group?', 'radio', yn), 'No');
+  assert.equal(one('Geschlecht* (erforderlich)', 'select', ['Bitte auswählen', 'Männlich', 'Weiblich', 'Divers']), 'Weiblich');
+  assert.equal(one('Do you have a valid driving licence?'), 'Yes');
+  assert.equal(one('When could you start, and what is your notice period?', 'textarea'), 'immediately (notice period: none)');
+  assert.equal(one('What makes you a strong fit for this position? (Max 3 sentences) *', 'textarea'), 'Fit.');
+  assert.equal(one('Was macht dich passend für die Stelle?', 'textarea'), 'Passt.');
+  assert.equal(one('How did you hear about us? *', 'select', ['Career page', 'LinkedIn', 'Other job portal']), 'Other job portal');
+  assert.equal(one('Autofill from resumeUpload your resume here', 'file'), undefined);
+  const keys = { 'Preferred First Name': 'first_name', 'What is your preferred name?': 'first_name', First: 'first_name', Last: 'last_name', 'LocationWhere are you living?': 'city', 'What is your current city?': 'city', 'Most Recent Employer *': 'last_employer', 'In welchem Studiengang bist du eingeschrieben?✱': 'study',
+    'Wann planst du, dein Studium zu beenden?✱': 'study_end', 'Visa situation* (required)': 'permit_note', 'Current company': null, 'Why Raisin? And why this specific role?': null, 'Where would you like to work from?': null };
+  for (const [label, want] of Object.entries(keys)) assert.equal(keyFor({ label, kind: 'text', name: '' }), want, label);
+  assert.equal(keyFor({ label: 'Number', kind: 'tel', name: '' }), 'phone');
 });
