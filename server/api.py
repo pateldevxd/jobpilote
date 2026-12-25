@@ -126,20 +126,17 @@ def sign(token, app_id, name, until):
     return hmac.new(token.encode(), f"{app_id}/{name}/{until}".encode(), hashlib.sha256).hexdigest()[:40]
 
 
-def file_name(person, name, company):
-    text = "_".join([person, {"cv": "CV", "letter": "Cover_Letter"}[name], company])
-    return re.sub(r"[^A-Za-z0-9]+", "_", text.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))).strip("_")[:80] + ".pdf"
+SHOWN = {"cv": "Resume.pdf", "letter": "Cover_Letter.pdf"}  # the names companies see
 
 
 def applications(db, _q, _b):
-    path = store.DATA / "profile.json"
-    p = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    token, until, out = load_token(), int(time.time()) + LINK_SECONDS, store.list_applications(db)
+    token, until, out, aside = load_token(), int(time.time()) + LINK_SECONDS, store.list_applications(db), autopilot.state(db)["aside"]
     for a in out:
+        a["by_hand"] = a["status"] == "approved" and str(a["id"]) in aside
         # Arbeitnow forwards <job page>/apply to the company's own form.
         a["send_url"] = a["apply_url"] or (a["url"].split("?")[0].rstrip("/") + "/apply" if a["source"] == "arbeitnow" else a["url"])
         for name in documents.FILES if a["lang"] else ():
-            a[name + "_url"] = f"/f/{a['id']}/{name}/{until}/{sign(token, a['id'], name, until)}/{file_name(p.get('name', ''), name, a['company'])}"
+            a[name + "_url"] = f"/f/{a['id']}/{name}/{until}/{sign(token, a['id'], name, until)}/{SHOWN[name]}"
     return {"applications": out, "me": answers.to_copy(), "autopilot": {"on": autopilot.is_on(), "sent": autopilot.state(db)["sent"], "max": autopilot.PER_DAY}}
 
 

@@ -187,11 +187,11 @@ def compile_pdf(folder, name, source, tectonic=None):
 # ---------- queue ----------
 
 def auto_queue(db, now=None):
-    """Good, recent working-student jobs and everything you saved. -> number added"""
+    """Good, recent working-student jobs from company career pages and everything you saved. -> number added"""
     now = now or store.now_ms()
     rows = db.execute("""SELECT key, title, company FROM jobs WHERE open=1 AND key NOT IN (SELECT job_key FROM applications) AND
-        (status='saved' OR (status IN ('new','seen') AND verdict='match' AND type='werkstudent' AND posted_at>=?))
-        ORDER BY status='saved' DESC, CASE category WHEN 'ml' THEN 0 WHEN 'data' THEN 0 WHEN 'software' THEN 1 ELSE 2 END, score DESC, posted_at DESC""", (now - AUTO_DAYS * 86400_000,)).fetchall()
+        (status='saved' OR (status IN ('new','seen') AND verdict='match' AND type='werkstudent' AND source NOT IN (SELECT value FROM json_each(?)) AND posted_at>=?))
+        ORDER BY status='saved' DESC, CASE category WHEN 'ml' THEN 0 WHEN 'data' THEN 0 WHEN 'software' THEN 1 ELSE 2 END, score DESC, posted_at DESC""", (json.dumps(sorted(autopilot.PORTALS)), now - AUTO_DAYS * 86400_000)).fetchall()
     have = {store.same_job(a["title"], a["company"]) for a in store.list_applications(db)}
     keys = []
     for r in rows:  # the same ad often comes from two sources

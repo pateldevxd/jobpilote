@@ -1,7 +1,7 @@
 """Works through the accepted applications by itself: opens a form, fills it in and sends it.
 
-A CAPTCHA is never solved here: the form stays open and waits for you. A form that needs something else from
-you is put aside with the reason. No form is tried again by itself after "send" was pressed on it.
+A CAPTCHA is never solved here: that form moves to "By hand", where you send it yourself. So does a form that
+needs something else from you, with the reason. No form is tried again by itself after "send" was pressed on it.
 """
 import re
 import threading
@@ -12,8 +12,12 @@ import live
 import store
 
 PER_DAY = 15
-CAPTCHA_HOURS = 2  # how long one form waits for you
-AGAIN_HOURS = 6  # a missed CAPTCHA is offered again after this
+GOOGLE_HOURS = 2  # how long a Google login waits for you
+CAPTCHA_SECONDS = 4  # some checks pass by themselves within this time
+AGAIN_HOURS = 6  # a missed Google login is offered again after this
+CAPTCHA = "This site asks for a CAPTCHA. Please send this one yourself."
+BY_HAND = {"smartrecruiters"}  # these show a CAPTCHA before the form: not opened here
+PORTALS = {"arbeitnow"}  # everything else comes from the companies' own career pages
 STUCK_SECONDS = 40
 FIELDS = {"ml": 0, "data": 0, "software": 1, "security": 2}  # your order: first ML and data, then programming, then security
 OTHER_WORK = re.compile(r"marketing|content|growth|\bsales\b|vertrieb|recruiting|\bhr\b|social media|buchhaltung|founder|design", re.I)
@@ -34,8 +38,8 @@ def is_on():
 
 
 def accepts(job):
-    """New jobs taken without asking you: good working-student matches in your fields."""
-    return job["verdict"] == "match" and job["type"] == "werkstudent" and job["category"] in FIELDS and not OTHER_WORK.search(job["title"])
+    """New jobs taken without asking you: good working-student matches in your fields, from company career pages."""
+    return job["verdict"] == "match" and job["type"] == "werkstudent" and job["category"] in FIELDS and job["source"] not in PORTALS and not OTHER_WORK.search(job["title"])
 
 
 def rank(job):
@@ -56,6 +60,14 @@ def put_aside(db, app_id, why, again=False):
     with db:
         db.execute("UPDATE applications SET note=? WHERE id=? AND status='approved'", (why, app_id))
     say(app_id, "put aside:", why)
+
+
+def hand_over(db):
+    """Accepted jobs on sites that never let the browser here in go to "By hand" at once."""
+    aside = state(db)["aside"]
+    for r in db.execute("SELECT a.id, j.source FROM applications a JOIN jobs j ON j.key=a.job_key WHERE a.status='approved' AND a.lang<>''").fetchall():
+        if r["source"] in BY_HAND and str(r["id"]) not in aside:
+            put_aside(db, r["id"], CAPTCHA)
 
 
 def next_app(db, now=None):
@@ -99,6 +111,9 @@ def work_on(db, app_id, open_form, sleep=time.sleep, clock=time.time):
         if v.state == "error":
             put_aside(db, app_id, v.error)
             return live.stop(v)
+        if v.turn == "captcha" and turn == "captcha" and now - since > CAPTCHA_SECONDS:
+            put_aside(db, app_id, CAPTCHA)
+            return live.stop(v)
         if v.turn != turn:
             turn, since = v.turn, now
             say(app_id, turn, f"taps {v.taps}" if v.taps else "", v.said)
@@ -109,8 +124,8 @@ def work_on(db, app_id, open_form, sleep=time.sleep, clock=time.time):
         waited = now - since
         if watched or v.state != "ready":
             continue
-        if turn in ("captcha", "google") and waited > CAPTCHA_HOURS * 3600:
-            put_aside(db, app_id, "The CAPTCHA was not solved in time.", again=True)
+        if turn == "google" and waited > GOOGLE_HOURS * 3600:
+            put_aside(db, app_id, "The Google login was not confirmed in time.", again=True)
         elif turn == "answers" and waited > STUCK_SECONDS:
             put_aside(db, app_id, "Needs your answer: " + "; ".join(v.open_questions or v.need)[:250])
         elif turn == "look" and waited > STUCK_SECONDS:
@@ -131,6 +146,7 @@ def loop(open_form):
                 continue
             db = store.connect()
             try:
+                hand_over(db)
                 app_id = next_app(db)
                 if app_id:
                     try:

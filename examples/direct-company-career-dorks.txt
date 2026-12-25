@@ -1,0 +1,48 @@
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI)
+site:jobs.personio.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI)
+site:recruitee.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI)
+site:job-boards.greenhouse.io ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI)
+site:jobs.lever.co ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI)
+site:jobs.ashbyhq.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI)
+site:softgarden.io ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI)
+site:teamtailor.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI)
+inurl:karriere ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:careers ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:stellenangebote ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:jobs site:de ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR KI OR AI) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse)
+site:jobs.personio.com ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse)
+site:recruitee.com ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse)
+site:job-boards.greenhouse.io ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse)
+site:jobs.lever.co ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse)
+site:jobs.ashbyhq.com ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse)
+site:softgarden.io ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse)
+site:teamtailor.com ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse)
+inurl:karriere ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:careers ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:stellenangebote ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:jobs site:de ("Werkstudent" OR "Working Student") ("Data Science" OR "Data Analyst" OR "Data Engineer" OR Datenanalyse) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+site:jobs.personio.de ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud)
+site:jobs.personio.com ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud)
+site:recruitee.com ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud)
+site:job-boards.greenhouse.io ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud)
+site:jobs.lever.co ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud)
+site:jobs.ashbyhq.com ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud)
+site:softgarden.io ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud)
+site:teamtailor.com ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud)
+inurl:karriere ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:careers ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:stellenangebote ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:jobs site:de ("Werkstudent" OR "Working Student") (Python OR Java OR Softwareentwicklung OR Backend OR Cloud) -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security")
+site:jobs.personio.com ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security")
+site:recruitee.com ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security")
+site:job-boards.greenhouse.io ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security")
+site:jobs.lever.co ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security")
+site:jobs.ashbyhq.com ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security")
+site:softgarden.io ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security")
+site:teamtailor.com ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security")
+inurl:karriere ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security") -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:careers ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security") -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:stellenangebote ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security") -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com
+inurl:jobs site:de ("Werkstudent" OR "Working Student") ("IT-Security" OR "Cyber Security") -site:join.com -site:stepstone.de -site:indeed.com -site:linkedin.com -site:xing.com -site:arbeitnow.com

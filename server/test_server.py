@@ -210,7 +210,7 @@ class PhoneApp(unittest.TestCase):
         old = "1000000000"
         self.assertEqual(code(f"/f/{a['id']}/cv/{old}/{api.sign(api.load_token(), a['id'], 'cv', old)}/x.pdf")[0], 403)
         self.assertEqual((code("/applications")[0], code("/f/1/../../token")[0]), (401, 401))
-        self.assertEqual(api.file_name("Ada Test", "letter", "Büro & Söhne GmbH"), "Ada_Test_Cover_Letter_Buero_Soehne_GmbH.pdf")
+        self.assertEqual((parts[-1], a["letter_url"].split("/")[-1], a["by_hand"]), ("Resume.pdf", "Cover_Letter.pdf", False))
         s.shutdown(); s.server_close(); db.close()
 
 
@@ -238,7 +238,7 @@ class Autopilot(unittest.TestCase):
         self.db = store.connect(":memory:")
         with self.db:
             for n, (title, cat) in enumerate([("Werkstudent IT-Security", "security"), ("Werkstudent Java", "software"), ("Werkstudent Marketing AI", "ml"), ("Werkstudent Data", "data"), ("Werkstudent ML", "ml")], 1):
-                self.db.execute("INSERT INTO jobs (key,title,category,posted_at,verdict,type) VALUES (?,?,?,?,'match','werkstudent')", (str(n), title, cat, n))
+                self.db.execute("INSERT INTO jobs (key,title,category,posted_at,verdict,type,source) VALUES (?,?,?,?,'match','werkstudent','personio')", (str(n), title, cat, n))
                 self.db.execute("INSERT INTO applications (id,job_key,status,lang) VALUES (?,?,'approved','de')", (n, str(n)))
 
     def test_order_and_limits(self):
@@ -255,6 +255,17 @@ class Autopilot(unittest.TestCase):
         self.assertIsNone(A.next_app(self.db))
         rows = [dict(r) for r in self.db.execute("SELECT * FROM jobs ORDER BY key")]
         self.assertEqual([A.accepts(r) for r in rows], [True, True, False, True, True])
+
+    def test_only_company_career_pages(self):
+        with self.db:
+            self.db.execute("UPDATE jobs SET source='arbeitnow' WHERE key='4'")
+            self.db.execute("UPDATE jobs SET source='smartrecruiters' WHERE key='5'")
+            self.db.execute("DELETE FROM applications WHERE id=4")
+        self.assertFalse(A.accepts(dict(self.db.execute("SELECT * FROM jobs WHERE key='4'").fetchone())))
+        self.assertEqual(D.auto_queue(self.db, 10), 0)
+        with unittest.mock.patch("builtins.print"):
+            A.hand_over(self.db)
+        self.assertEqual((list(A.state(self.db)["aside"]), A.next_app(self.db)), (["5"], 2))
 
     def test_same_job_from_two_sources(self):
         self.assertEqual(store.same_job("Werkstudent Data (m/w/d)", "Celonis GmbH"), store.same_job("Werkstudent  Data", "celonis"))
@@ -282,10 +293,12 @@ class Autopilot(unittest.TestCase):
             A.work_on(self.db, 5, lambda *_: v, sleep, lambda: t[0])
         return self.db.execute("SELECT note FROM applications WHERE id=5").fetchone()[0], t[0] - 1000
 
-    def test_waits_for_captcha_and_puts_aside(self):
-        self.assertEqual(self.run_form({5: {"turn": "captcha"}, 3000: {"sent": True}})[0], "")
+    def test_captcha_goes_to_by_hand(self):
+        self.assertEqual(self.run_form({5: {"turn": "captcha"}, 7: {"turn": "wait"}, 9: {"sent": True}})[0], "")  # passed by itself
         self.assertEqual(A.state(self.db)["sent"], 1)
-        self.assertIn("in time", self.run_form({5: {"turn": "captcha"}})[0])
+        note, seconds = self.run_form({5: {"turn": "captcha"}})
+        self.assertEqual((note, seconds < 15), (A.CAPTCHA, True))
+        self.assertIn("in time", self.run_form({5: {"turn": "google"}})[0])
         note, seconds = self.run_form({5: {"turn": "answers"}})
         self.assertEqual((note, seconds < 60), ("Needs your answer: Why us?", True))
         self.assertIn("Check your email", self.run_form({5: {"turn": "look", "send_pressed": True}})[0])

@@ -44,7 +44,7 @@ for (const e of document.querySelectorAll('input[type=checkbox]')) {
 // The page's own rules, as a second check besides the filler's.
 for (const e of document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]),select,textarea')) if (e.willValidate && !e.checkValidity() && (seen(e) || [...(e.labels || [])].some(seen)) && !e.closest('footer')) need.push(label(e).replace(/[*✱]/g, '').trim().slice(0, 60));
 const big = (e) => { const r = e.getBoundingClientRect(); return seen(e) && r.width > 60 && r.height > 30 && r.bottom > 0 && r.right > 0 && !e.closest('.grecaptcha-badge') && getComputedStyle(e).opacity !== '0'; };
-const frames = [...document.querySelectorAll('iframe')].filter((e) => /recaptcha|hcaptcha|challenges\\.cloudflare/.test(e.src) && big(e));
+const frames = [...document.querySelectorAll('iframe')].filter((e) => /recaptcha|hcaptcha|challenges\\.cloudflare|captcha-delivery\\.com/.test(e.src) && big(e));
 const puzzle = frames.some((e) => /bframe|frame=challenge/.test(e.src));
 const boxes = [...document.querySelectorAll('.g-recaptcha,.h-captcha,.cf-turnstile')].filter(big);
 const tokens = [...document.querySelectorAll('[name=g-recaptcha-response],[name=h-captcha-response],[name=cf-turnstile-response]')];
