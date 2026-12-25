@@ -159,6 +159,12 @@ def serve():
         db.execute("UPDATE applications SET status='approved', lang='en', made_at=1")
     real = live.start
     live.start = lambda a, me, file, *size, **k: real({**APP, "send_url": APP["send_url"].replace("/job", os.environ.get("FORM", "/job")), "id": a["id"]}, lambda: {**ME, "values": {**ME["values"], "auto_send": os.environ.get("AUTO", "")}}, lambda n: (n + ".pdf", b"%PDF"), *size, https_only=False, **k)
+    if os.environ.get("PILOT"):  # the autopilot, with a form it can answer completely
+        global AUTO
+        AUTO = AUTO.replace("id=age required", "id=age").replace("18 *", "18")
+        ME["extra"].append({"question": "Why us?", "answer": "Because"})
+        api.answers.save({"auto_apply": "yes", "auto_send": "yes"}, [])
+        api.autopilot.start(api.open_form)
     server = api.make_server("127.0.0.1", 0, "tok")
     print(f"http://127.0.0.1:{server.server_port}", flush=True)
     threading.Thread(target=lambda: (wait(lambda: SENT, "sending", 60), print("SENT", SENT, flush=True)), daemon=True).start()

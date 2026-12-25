@@ -14,6 +14,7 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
+import autopilot
 import store
 
 HERE = Path(__file__).parent
@@ -190,7 +191,7 @@ def auto_queue(db, now=None):
     now = now or store.now_ms()
     rows = db.execute("""SELECT key FROM jobs WHERE open=1 AND key NOT IN (SELECT job_key FROM applications) AND
         (status='saved' OR (status IN ('new','seen') AND verdict='match' AND type='werkstudent' AND posted_at>=?))
-        ORDER BY status='saved' DESC, score DESC, posted_at DESC LIMIT ?""", (now - AUTO_DAYS * 86400_000, AUTO_LIMIT)).fetchall()
+        ORDER BY status='saved' DESC, CASE category WHEN 'ml' THEN 0 WHEN 'data' THEN 0 WHEN 'software' THEN 1 ELSE 2 END, score DESC, posted_at DESC LIMIT ?""", (now - AUTO_DAYS * 86400_000, AUTO_LIMIT)).fetchall()
     return store.queue_applications(db, [r[0] for r in rows])
 
 
@@ -220,13 +221,14 @@ def work(db, make=make):
             return done
         try:
             lang, focus, note = make(db, app, profile, store.DATA / "applications")
-            values = ("failed" if note else "ready", lang, focus, note)
+            job = db.execute("SELECT * FROM jobs WHERE key=?", (app["job_key"],)).fetchone()
+            values = ("failed" if note else "approved" if autopilot.is_on() and autopilot.accepts(job) else "ready", lang, focus, note)
         except Exception as e:
             values = ("failed", "", "", f"{type(e).__name__}: {e}"[:400])
             print("FAILED application", app["id"], values[3], file=sys.stderr)
         with db:
             db.execute("UPDATE applications SET status=?, lang=?, focus=?, note=?, made_at=? WHERE id=?", (*values, store.now_ms(), app["id"]))
-        done += values[0] == "ready"
+        done += values[0] in ("ready", "approved")
 
 
 def main():

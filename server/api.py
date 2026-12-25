@@ -37,6 +37,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import answers
+import autopilot
 import documents
 import feeds as F
 import live
@@ -139,7 +140,7 @@ def applications(db, _q, _b):
         a["send_url"] = a["apply_url"] or (a["url"].split("?")[0].rstrip("/") + "/apply" if a["source"] == "arbeitnow" else a["url"])
         for name in documents.FILES if a["lang"] else ():
             a[name + "_url"] = f"/f/{a['id']}/{name}/{until}/{sign(token, a['id'], name, until)}/{file_name(p.get('name', ''), name, a['company'])}"
-    return {"applications": out, "me": answers.to_copy()}
+    return {"applications": out, "me": answers.to_copy(), "autopilot": {"on": autopilot.is_on(), "sent": autopilot.state(db)["sent"], "max": autopilot.PER_DAY}}
 
 
 def pdf_path(app_id, name):
@@ -179,15 +180,18 @@ def mark_sent(app_id):
         db.close()
 
 
-def live_start(db, _q, b):
-    a = next((x for x in applications(db, {}, {})["applications"] if x["id"] == b.get("id")), None)
+def open_form(db, app_id, *size):
+    a = next((x for x in applications(db, {}, {})["applications"] if x["id"] == app_id), None)
     if not a or a["status"] != "approved":
         raise ValueError("Accept this application first.")
     if not a["send_url"].startswith("https://"):
         raise ValueError("This application has no form address.")
     a["heard"] = "Arbeitnow" if a["source"] == "arbeitnow" else "Company career page"
-    size = [b.get(k) if isinstance(b.get(k), int) else d for k, d in (("width", 390), ("height", 700))]
-    live.start(a, answers.load, lambda n: (a[n + "_url"].rsplit("/", 1)[1], pdf_path(str(a["id"]), n).read_bytes()), *size, on_sent=lambda: mark_sent(a["id"]))
+    return live.start(a, answers.load, lambda n: (a[n + "_url"].rsplit("/", 1)[1], pdf_path(str(a["id"]), n).read_bytes()), *size, on_sent=lambda: mark_sent(a["id"]))
+
+
+def live_start(db, _q, b):
+    open_form(db, b.get("id"), *[b.get(k) if isinstance(b.get(k), int) else d for k, d in (("width", 390), ("height", 700))])
     return live_state()
 
 
@@ -208,8 +212,9 @@ def live_stop(*_):
     return {"state": "closed"}
 
 
-def me_save(_db, _q, b):
+def me_save(db, _q, b):
     answers.save(b.get("values"), b.get("extra"))
+    autopilot.retry_after_answers(db)
     return answers.describe()
 
 
@@ -322,5 +327,6 @@ def make_server(host, port, token, connect=store.connect):
 if __name__ == "__main__":
     host, port = os.environ.get("JOBPILOT_HOST", "127.0.0.1"), int(os.environ.get("JOBPILOT_PORT", "8765"))
     server = make_server(host, port, load_token())
+    autopilot.start(open_form)
     print(f"listening on {host}:{server.server_port}", flush=True)
     server.serve_forever()

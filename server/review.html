@@ -97,11 +97,21 @@ function infoForm() {
   return form;
 }
 // ---------- the form in the browser on the job server ----------
-let live = null, liveInfo = null;
+let live = null, liveInfo = null, auto = { on: false };
+// A form of the autopilot that waits for you at its CAPTCHA opens by itself.
+async function lookForCaptcha() {
+  if (live || document.hidden || !token || !$('login').hidden || tab === 'me') return;
+  const s = await api('/live').catch(() => null);
+  if (!s || live || s.turn !== 'captcha') return;
+  live = { id: s.id, company: s.company, attached: true }; liveInfo = s;
+  $('lvTitle').textContent = s.company; $('lvHint').textContent = TURN.captcha; $('live').dataset.turn = 'captcha'; $('lvText').value = ''; $('shot').hidden = true; $('live').hidden = false;
+  watchLive(live);
+}
+setInterval(lookForCaptcha, 5000);
 const TURN = { answers: 'Please answer the open questions: tap the orange field, then type below.', captcha: 'Your turn: solve the CAPTCHA.', sending: 'Everything is ready. Sending in a few seconds. Tap Stop to prevent it.', wait: 'Working\u2026', look: 'Please look at the page and finish it yourself.', send: 'Check it, tick the consent boxes and press send.', sent: 'Sent!' };
 const waiting = () => apps.filter((a) => a.status === 'approved' && !passed.has(a.id));
 const passed = new Set(); // left for later in this round
-function nextLive() { const [a] = waiting(); if (a) openLive(a).catch((e) => say(e.message)); else { closeLive(); say('No more forms in this round.'); } }
+function nextLive() { if (auto.on) { closeLive(true); return; } const [a] = waiting(); if (a) openLive(a).catch((e) => say(e.message)); else { closeLive(); say('No more forms in this round.'); } }
 async function openLive(a) {
   live = a; liveInfo = null;
   $('lvTitle').textContent = a.company; $('lvHint').textContent = 'Opening the form and filling it in\u2026 about 10 seconds.';
@@ -120,7 +130,7 @@ async function watchLive(a) {
         if (s.state === 'closed') { closeLive(); return say('The form was closed after a pause. Open it again.'); }
         liveInfo = s;
         $('live').dataset.turn = s.turn;
-        if (s.sent) { live = null; await load(); say(`Sent to ${a.company}.`); return nextLive(); }
+        if (s.sent) { live = null; await load(); say(`Sent to ${a.company}.`); if (auto.on) { $('live').hidden = true; return; } return nextLive(); }
         $('lvHint').textContent = s.error || (s.state === 'opening' ? 'Opening the form and filling it in\u2026' : [TURN[s.turn], `${s.filled} fields filled in.`, s.need.length && `Still open: ${s.need.slice(0, 3).join(', ')}${s.need.length > 3 ? ` and ${s.need.length - 3} more` : ''}.`, s.message].filter(Boolean).join(' '));
       }
       const r = await fetch('/live/shot', { headers: { Authorization: 'Bearer ' + token } });
@@ -129,7 +139,7 @@ async function watchLive(a) {
     await new Promise((r) => setTimeout(r, 250));
   }
 }
-function closeLive() { if (live) api('/live/stop', {}).catch(() => {}); live = null; $('live').hidden = true; }
+function closeLive(force) { if (live || force === true) api('/live/stop', {}).catch(() => {}); live = null; $('live').hidden = true; }
 let line = Promise.resolve(); // actions arrive in the order you made them
 const act = (body) => { line = line.then(() => live && api('/live/do', body)).catch((e) => say(e.message)); return line; };
 const at = (e) => { const r = $('shot').getBoundingClientRect(); const k = Math.min(r.width / liveInfo.width, r.height / liveInfo.height); const left = r.left + (r.width - liveInfo.width * k) / 2;
@@ -148,7 +158,7 @@ $('shot').onpointerup = $('shot').onpointercancel = (e) => {
 };
 $('lvType').onsubmit = (e) => { e.preventDefault(); const text = $('lvText').value; $('lvText').value = ''; act(text ? { do: 'text', text } : { do: 'key', key: 'Enter' }); };
 $('lvBack').onclick = () => act({ do: 'key', key: 'Backspace' });
-$('lvClose').onclick = closeLive;
+$('lvClose').onclick = () => closeLive();
 $('lvLater').onclick = () => { if (live) passed.add(live.id); live = null; nextLive(); };
 $('lvSent').onclick = async () => { const a = live; try { await decide(a, 'sent', 'Marked as sent. Good luck!')(); live = null; nextLive(); } catch (e) { say(e.message); } };
 function draw(fresh) {
@@ -156,11 +166,12 @@ function draw(fresh) {
   for (const b of $('nav').children) { const t = TABS[b.dataset.tab]; b.textContent = b.dataset.tab === 'me' ? t[0] : `${t[0]} (${apps.filter((a) => t[2].includes(a.status)).length})`; b.setAttribute('aria-current', b.dataset.tab === tab); }
   if (tab === 'me') { if (info && (fresh === true || !$('info'))) $('list').replaceChildren(infoForm()); return; } // keeps what you are typing
   const list = apps.filter((a) => TABS[tab][2].includes(a.status));
-  const all = tab === 'send' && list.length > 1 && button(`Start all ${list.length} forms, one after another`, () => { passed.clear(); nextLive(); }, 'yes');
+  if (tab === 'send' && auto.on) $('hint').textContent = `Works by itself: ${auto.sent} of at most ${auto.max} sent today. A CAPTCHA opens here when it is your turn.`;
+  const all = tab === 'send' && !auto.on && list.length > 1 && button(`Start all ${list.length} forms, one after another`, () => { passed.clear(); nextLive(); }, 'yes');
   if (all) all.style.cssText = 'width:100%;margin-top:12px';
   $('list').replaceChildren(...(all ? [all] : []), ...(list.length ? list.map(card) : [el('article', {}, el('p', { className: 'dim', textContent: tab === 'send' ? 'Nothing to send. Accept an application first.' : 'Nothing here right now.' }))]));
 }
-async function load() { const d = await api('/applications'); apps = d.applications; me = d.me; localStorage.setItem('token', token); $('login').hidden = true; $('nav').hidden = false; draw(); }
+async function load() { const d = await api('/applications'); apps = d.applications; me = d.me; auto = d.autopilot; localStorage.setItem('token', token); $('login').hidden = true; $('nav').hidden = false; draw(); lookForCaptcha(); }
 const open = () => load().catch((e) => say(e.message));
 for (const b of $('nav').children) b.onclick = async () => { tab = b.dataset.tab; if (tab === 'me') { $('list').replaceChildren(); try { info = await api('/me'); } catch (e) { say(e.message); } } draw(); scrollTo(0, 0); };
 $('login').onsubmit = (e) => { e.preventDefault(); token = $('token').value.trim(); $('token').value = ''; open(); };

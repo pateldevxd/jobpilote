@@ -2,7 +2,9 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -10,6 +12,7 @@ from pathlib import Path
 os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-test-")
 import answers  # noqa: E402
 import api  # noqa: E402
+import autopilot as A  # noqa: E402
 import collect  # noqa: E402
 import documents as D  # noqa: E402
 import feeds as F  # noqa: E402
@@ -34,7 +37,7 @@ def j(title, location="Berlin", description="", **k):
 class Filter(unittest.TestCase):
     def test_matches(self):
         for title, cat in [("Werkstudent Machine Learning (m/w/d)", "ml"), ("Working Student Data Analyst", "data"), ("Werkstudent*in Softwareentwicklung", "software"),
-                           ("Werkstudierende Business Intelligence", "data"), ("Studentische Hilfskraft Python", "software"), ("Werkstudent KI-gestützte Prozesse", "ml")]:
+                           ("Werkstudierende Business Intelligence", "data"), ("Studentische Hilfskraft Python", "software"), ("Werkstudent KI-gestützte Prozesse", "ml"), ("Werkstudent IT-Security – ISO 27001", "security"), ("Working Student - Query Engine / Database Systems", "software"), ("Werkstudent Webentwicklung", "software"), ("Working Student - Business Analyst", "data")]:
             r = J.rate(j(title))
             self.assertEqual((r["verdict"], r["category"], r["type"]), ("match", cat, "werkstudent"), title)
 
@@ -228,6 +231,54 @@ class Answers(unittest.TestCase):
                 answers.save(values, extra)
         self.assertEqual(answers.load(), me)
         answers._path().unlink()
+
+
+class Autopilot(unittest.TestCase):
+    def setUp(self):
+        self.db = store.connect(":memory:")
+        with self.db:
+            for n, (title, cat) in enumerate([("Werkstudent IT-Security", "security"), ("Werkstudent Java", "software"), ("Werkstudent Marketing AI", "ml"), ("Werkstudent Data", "data"), ("Werkstudent ML", "ml")], 1):
+                self.db.execute("INSERT INTO jobs (key,title,category,posted_at,verdict,type) VALUES (?,?,?,?,'match','werkstudent')", (str(n), title, cat, n))
+                self.db.execute("INSERT INTO applications (id,job_key,status,lang) VALUES (?,?,'approved','de')", (n, str(n)))
+
+    def test_order_and_limits(self):
+        order = []
+        while (n := A.next_app(self.db)):
+            order.append(n)
+            A.put_aside(self.db, n, "Needs your answer: x")
+        self.assertEqual(order, [5, 4, 2, 1, 3])
+        A.retry_after_answers(self.db)
+        self.assertEqual(A.next_app(self.db), 5)
+        A.put_aside(self.db, 5, "captcha", again=True)
+        self.assertEqual((A.next_app(self.db), A.next_app(self.db, time.time() + 7 * 3600)), (4, 5))
+        store.set_meta(self.db, "autopilot", {**A.state(self.db), "sent": A.PER_DAY})
+        self.assertIsNone(A.next_app(self.db))
+        rows = [dict(r) for r in self.db.execute("SELECT * FROM jobs ORDER BY key")]
+        self.assertEqual([A.accepts(r) for r in rows], [True, True, False, True, True])
+
+    def run_form(self, steps):
+        """steps: seconds -> changes of the form. Returns the note and how long it ran."""
+        class Form:
+            state, error, turn, sent, seen, used, need, open_questions, send_pressed = "ready", "", "wait", False, 0, 0, [], ["Why us?"], False
+        v, t = Form(), [1000.0]
+
+        def sleep(s):
+            t[0] += s
+            for at, change in steps.items():
+                if t[0] - 1000 >= at:
+                    v.__dict__.update(change)
+        with unittest.mock.patch.object(A.live, "_live", v), unittest.mock.patch.object(A.live, "stop", lambda only=None: None), unittest.mock.patch("builtins.print"):
+            A.work_on(self.db, 5, lambda *_: v, sleep, lambda: t[0])
+        return self.db.execute("SELECT note FROM applications WHERE id=5").fetchone()[0], t[0] - 1000
+
+    def test_waits_for_captcha_and_puts_aside(self):
+        self.assertEqual(self.run_form({5: {"turn": "captcha"}, 3000: {"sent": True}})[0], "")
+        self.assertEqual(A.state(self.db)["sent"], 1)
+        self.assertIn("in time", self.run_form({5: {"turn": "captcha"}})[0])
+        note, seconds = self.run_form({5: {"turn": "answers"}})
+        self.assertEqual((note, seconds < 60), ("Needs your answer: Why us?", True))
+        self.assertIn("Check your email", self.run_form({5: {"turn": "look", "send_pressed": True}})[0])
+        self.assertIsNot(A.next_app(self.db), 5)
 
 
 class Documents(unittest.TestCase):

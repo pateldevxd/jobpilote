@@ -162,7 +162,7 @@ class Live:
         self.app, self.me, self.file, self.https_only = app, me, file, https_only
         self.width, self.height = max(320, min(900, width)), max(400, min(1200, height))
         self.state, self.error, self.need, self.filled, self.message = "opening", "", [], 0, ""
-        self.auto, self.on_sent, self.turn, self.sent, self.open_questions = me()["values"].get("auto_send") == "yes", on_sent, "", False, []
+        self.auto, self.on_sent, self.turn, self.sent, self.open_questions, self.send_pressed, self.seen = me()["values"].get("auto_send") == "yes", on_sent, "", False, [], False, 0
         self.hosts, self.used, self.page, self.brain = set(), time.time(), None, None
         self.input, self.mouse, self.at = threading.Lock(), False, (0, 0)
         self.chrome = Chrome(store.DATA / "browser", self.event)
@@ -250,6 +250,7 @@ class Live:
                         self.turn = "look"
                         continue
                     pressed[s["fields"]] = time.time()  # never twice on the same page
+                    self.send_pressed = self.send_pressed or s["button"] == "send"
                     for name in ("mousePressed", "mouseReleased"):
                         self.chrome.send("Input.dispatchMouseEvent", {"type": name, "x": spot[0], "y": spot[1], "button": "left", "clickCount": 1}, self.page)
 
@@ -302,7 +303,7 @@ class Live:
     # ---------- the phone ----------
 
     def describe(self):
-        self.used = time.time()
+        self.used = self.seen = time.time()
         captcha = False
         if self.state == "ready":
             if self.chrome.closed:

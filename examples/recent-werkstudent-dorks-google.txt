@@ -1,0 +1,39 @@
+("Werkstudent" OR "Working Student") ("Machine Learning") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Künstliche Intelligenz" OR "KI") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Data Science") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("LLM" OR "GenAI") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Computer Vision" OR "Deep Learning") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("MLOps") (bewerben OR "apply now") Deutschland after:2026-12-11
+site:join.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-11
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-11
+site:recruitee.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-11
+site:jobs.ashbyhq.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-11
+site:jobs.lever.co ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-11
+site:job-boards.greenhouse.io ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-11
+("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Data Analytics" OR "Business Intelligence") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Data Engineering" OR "Data Engineer") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Power BI" OR "Tableau" SQL) (bewerben OR "apply now") Deutschland after:2026-12-11
+site:join.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Data Analytics" OR "Business Intelligence" OR "Data Engineering" OR "Data Engineer") after:2026-12-11
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Data Analytics" OR "Business Intelligence" OR "Data Engineering" OR "Data Engineer") after:2026-12-11
+site:recruitee.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Data Analytics" OR "Business Intelligence" OR "Data Engineering" OR "Data Engineer") after:2026-12-11
+site:jobs.ashbyhq.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Data Analytics" OR "Business Intelligence" OR "Data Engineering" OR "Data Engineer") after:2026-12-11
+site:jobs.lever.co ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Data Analytics" OR "Business Intelligence" OR "Data Engineering" OR "Data Engineer") after:2026-12-11
+site:job-boards.greenhouse.io ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Data Analytics" OR "Business Intelligence" OR "Data Engineering" OR "Data Engineer") after:2026-12-11
+("Werkstudent" OR "Working Student") ("Softwareentwicklung" OR "Software Engineering") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Webentwicklung" OR "Web Development") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") (Java OR "Spring Boot") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") (Python OR "FastAPI") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") (React OR TypeScript OR "Next.js") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") (Backend OR "Full Stack") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") (Cloud OR AWS OR Azure) (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") (DevOps OR Automatisierung) (bewerben OR "apply now") Deutschland after:2026-12-11
+site:join.com ("Werkstudent" OR "Working Student") ("Softwareentwicklung" OR "Software Engineering" OR "Webentwicklung" OR "Web Development" OR Java OR "Spring Boot") after:2026-12-11
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("Softwareentwicklung" OR "Software Engineering" OR "Webentwicklung" OR "Web Development" OR Java OR "Spring Boot") after:2026-12-11
+site:recruitee.com ("Werkstudent" OR "Working Student") ("Softwareentwicklung" OR "Software Engineering" OR "Webentwicklung" OR "Web Development" OR Java OR "Spring Boot") after:2026-12-11
+site:jobs.ashbyhq.com ("Werkstudent" OR "Working Student") ("Softwareentwicklung" OR "Software Engineering" OR "Webentwicklung" OR "Web Development" OR Java OR "Spring Boot") after:2026-12-11
+("Werkstudent" OR "Working Student") ("IT-Security" OR "IT-Sicherheit") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Cyber Security" OR "Cybersecurity") (bewerben OR "apply now") Deutschland after:2026-12-11
+("Werkstudent" OR "Working Student") ("Informationssicherheit" OR "ISO 27001") (bewerben OR "apply now") Deutschland after:2026-12-11
+site:join.com ("Werkstudent" OR "Working Student") ("IT-Security" OR "IT-Sicherheit" OR "Cyber Security" OR "Cybersecurity" OR "Informationssicherheit" OR "ISO 27001") after:2026-12-11
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("IT-Security" OR "IT-Sicherheit" OR "Cyber Security" OR "Cybersecurity" OR "Informationssicherheit" OR "ISO 27001") after:2026-12-11

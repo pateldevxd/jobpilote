@@ -1,6 +1,6 @@
 """Rule filter and score (0-100) for student jobs in Germany. Pure functions.
 
-  student job in the title  40    field (data / AI / software) in the title  40
+  student job in the title  40    field (data / AI / software / security) in the title  40
   place in Germany          20    field only in the text                     up to 9
 70 or more is a match, 30 or less is rejected, anything between is "unclear".
 """
@@ -15,8 +15,9 @@ SENIOR = re.compile(r"\b(senior|lead|head of|principal|director|vollzeit)\b", re
 
 CATEGORIES = {
     "ml": r"machine learning|maschinelles lernen|deep learning|\bml\b|\bmlops\b|\bki\b|\bai\b|künstliche[rn]? intelligenz|artificial intelligence|\bnlp\b|\bllms?\b|\bgenai\b|generative|computer vision|data scien|robotik|robotics|\bros ?2\b",
-    "data": r"data analy|datenanaly|\banalytics\b|business intelligence|\bbi\b|\bsql\b|tableau|power ?bi|data engineer|\bdata\b(?! (protection|privacy))|\bdaten(?!schutz)|reporting|dashboard",
-    "software": r"software|entwickler|developer|webentwickl|anwendungsentwickl|programmier|backend|frontend|full.?stack|\bdevops\b|python|\bjava\b|javascript|typescript|\bcloud\b|kubernetes|\bapi\b|\bit\b|informatik|automatisierung|automation|digitalisierung",
+    "data": r"data analy|datenanaly|\banalytics\b|business intelligence|\bbi\b|\bsql\b|tableau|power ?bi|data engineer|business analyst|datenanalyst|\bdata\b(?! (protection|privacy))|\bdaten(?!schutz)|reporting|dashboard",
+    "security": r"security|cyber|informationssicherheit|it-sicherheit|\biso ?27001\b|penetration|pentest|\bsoc\b",
+    "software": r"software|entwickler|developer|webentwickl|anwendungsentwickl|programmier|backend|frontend|full.?stack|\bweb ?(app|anwendung|dev|entwick)|\bdatabases?\b|datenbank|query engine|\breact\b|\bdevops\b|python|\bjava\b|javascript|typescript|\bcloud\b|kubernetes|\bapi\b|\bit\b|informatik|automatisierung|automation|digitalisierung",
 }
 CATEGORIES = {k: re.compile(v, re.I) for k, v in CATEGORIES.items()}
 

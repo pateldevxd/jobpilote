@@ -71,3 +71,10 @@
 - You solve the CAPTCHA on that picture. With "After the CAPTCHA: ..." set to yes in My info, the required privacy box, "next" and "send" are pressed for you: only when every required question is answered, once per page, with 5 seconds to stop. Newsletter, talent-pool and other declarations stay yours. The job is marked as sent when the page says thank you. **Start all forms** goes through the accepted ones. Nothing solves a CAPTCHA, and the browser does not hide what it is, so a site may refuse it: then use the laptop.
 - One form at a time; the browser profile is deleted afterwards, and the browser closes after 10 minutes without use. The API service may use up to 1.8 GB for it.
 - Test: `python3 tests/e2e/live_test.py` (needs Chrome; made-up form with a frame of another site in place of a CAPTCHA). Forms inside a frame of another site are not filled in.
+
+## Autopilot
+
+- `server/autopilot.py`, switched on in My info under Automation. New good Werkstudent matches are accepted without asking and sent one after another: machine learning and data first, then programming, web and cloud, then IT security. Titles about marketing, sales, HR and the like are not accepted by themselves. At most 15 applications a day.
+- A form that reaches its CAPTCHA stays open for up to 2 hours and appears in the phone app by itself while the app is open; a missed one comes back after 6 hours. There is no push notification yet.
+- A form that needs an answer, or shows no confirmation after "send", is put aside with the reason and not tried again by itself.
+- `examples/recent-werkstudent-dorks-google.txt` (with `after:`) and `-bing.txt` hold searches in the same order. They still need one click per search.
