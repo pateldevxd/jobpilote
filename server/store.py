@@ -1,6 +1,7 @@
 """SQLite storage, shared by the collector and the API (two processes, WAL mode)."""
 import json
 import os
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -111,6 +112,14 @@ def set_status(db, keys, status):
         raise ValueError("unknown status")
     with db:
         return sum(db.execute("UPDATE jobs SET status=? WHERE key=?", (status, k)).rowcount for k in keys)
+
+
+def same_job(title, company):
+    """One key for the same ad from two sources."""
+    flat = lambda s: re.sub(r"[^a-z0-9äöüß]+", " ", s.lower()).strip()  # noqa: E731
+    title = re.sub(r"[(\[][^()\[\]]{0,14}[)\]]", " ", title or "")
+    company = re.sub(r"\b(gmbh|ag|se|kg|co|ug|mbh|inc|ltd|group|gruppe)\b", " ", flat(company or ""))
+    return company.replace(" ", "") + "|" + flat(title)
 
 
 def queue_applications(db, keys):

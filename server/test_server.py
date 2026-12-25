@@ -256,6 +256,16 @@ class Autopilot(unittest.TestCase):
         rows = [dict(r) for r in self.db.execute("SELECT * FROM jobs ORDER BY key")]
         self.assertEqual([A.accepts(r) for r in rows], [True, True, False, True, True])
 
+    def test_same_job_from_two_sources(self):
+        self.assertEqual(store.same_job("Werkstudent Data (m/w/d)", "Celonis GmbH"), store.same_job("Werkstudent  Data", "celonis"))
+        self.assertNotEqual(store.same_job("Werkstudent Data", "A"), store.same_job("Werkstudent ML", "A"))
+        with self.db:
+            self.db.execute("UPDATE jobs SET title='Werkstudent ML (m/w/d)' WHERE key='4'")
+            self.db.execute("UPDATE applications SET status='sent' WHERE id=5")
+            self.db.execute("INSERT INTO jobs (key,title,verdict,type,posted_at,status) VALUES ('9','Werkstudent Java','match','werkstudent',9,'new')")
+        self.assertEqual(A.next_app(self.db), 2)
+        self.assertEqual(D.auto_queue(self.db, 10), 0)
+
     def run_form(self, steps):
         """steps: seconds -> changes of the form. Returns the note and how long it ran."""
         class Form:

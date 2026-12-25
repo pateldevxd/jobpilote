@@ -189,10 +189,17 @@ def compile_pdf(folder, name, source, tectonic=None):
 def auto_queue(db, now=None):
     """Good, recent working-student jobs and everything you saved. -> number added"""
     now = now or store.now_ms()
-    rows = db.execute("""SELECT key FROM jobs WHERE open=1 AND key NOT IN (SELECT job_key FROM applications) AND
+    rows = db.execute("""SELECT key, title, company FROM jobs WHERE open=1 AND key NOT IN (SELECT job_key FROM applications) AND
         (status='saved' OR (status IN ('new','seen') AND verdict='match' AND type='werkstudent' AND posted_at>=?))
-        ORDER BY status='saved' DESC, CASE category WHEN 'ml' THEN 0 WHEN 'data' THEN 0 WHEN 'software' THEN 1 ELSE 2 END, score DESC, posted_at DESC LIMIT ?""", (now - AUTO_DAYS * 86400_000, AUTO_LIMIT)).fetchall()
-    return store.queue_applications(db, [r[0] for r in rows])
+        ORDER BY status='saved' DESC, CASE category WHEN 'ml' THEN 0 WHEN 'data' THEN 0 WHEN 'software' THEN 1 ELSE 2 END, score DESC, posted_at DESC""", (now - AUTO_DAYS * 86400_000,)).fetchall()
+    have = {store.same_job(a["title"], a["company"]) for a in store.list_applications(db)}
+    keys = []
+    for r in rows:  # the same ad often comes from two sources
+        same = store.same_job(r["title"], r["company"])
+        if same not in have:
+            have.add(same)
+            keys.append(r["key"])
+    return store.queue_applications(db, keys[:AUTO_LIMIT])
 
 
 def make(db, app, profile, root):

@@ -54,8 +54,10 @@ def next_app(db, now=None):
     now, s = now or time.time(), state(db)
     if s["sent"] >= PER_DAY:
         return None
-    rows = [dict(r) for r in db.execute("""SELECT a.id, j.title, j.category, j.posted_at FROM applications a JOIN jobs j ON j.key=a.job_key
+    rows = [dict(r) for r in db.execute("""SELECT a.id, j.title, j.company, j.category, j.posted_at FROM applications a JOIN jobs j ON j.key=a.job_key
         WHERE a.status='approved' AND a.lang<>'' AND j.open=1""")]
+    sent = {store.same_job(a["title"], a["company"]) for a in store.list_applications(db) if a["status"] == "sent"}
+    rows = [r for r in rows if store.same_job(r["title"], r["company"]) not in sent]
     free = [r for r in rows if not (x := s["aside"].get(str(r["id"]))) or (x["again"] and x["again"] < now)]
     return min(free, key=rank)["id"] if free else None
 
