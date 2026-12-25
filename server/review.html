@@ -1,55 +1,72 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Applications to check</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Jobpilot</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jobpilot"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="referrer" content="no-referrer"><link rel="apple-touch-icon" href="/icon.png"><link rel="icon" href="/icon.png">
 <style>
-:root{color-scheme:light dark;--line:#8884;--main:#1d4ed8}
-body{font:16px/1.45 system-ui,sans-serif;max-width:820px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:0 0 4px}.sub{opacity:.7;font-size:14px}
-article{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
-article b{display:block}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
-button,.btn{font:inherit;min-height:42px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;cursor:pointer;text-decoration:none;box-sizing:border-box}
-.yes{background:var(--main);border-color:var(--main);color:#fff}
-input,select{font:inherit;padding:8px;min-height:42px;box-sizing:border-box}#msg{color:#dc2626}
-</style></head><body>
-<h1>Applications to check</h1>
-<p class="sub">Read the CV and letter, then accept or skip. Nothing is sent by itself: after accepting, open the job page, apply, and mark it as sent.</p>
-<p id="msg" role="status"></p>
-<form id="login" hidden><label>Token (only once on this device)<br><input id="token" type="password" autocomplete="off" required></label> <button class="yes">Open</button></form>
-<div id="main" hidden><select id="show" aria-label="Show"><option value="ready">To check</option><option value="approved">Accepted, not sent</option><option value="sent">Sent</option><option value="skipped">Skipped</option><option value="failed">Failed</option></select> <span id="count" class="sub"></span><div id="list"></div></div>
+:root{color-scheme:light dark;--bg:#f2f3f7;--card:#fff;--line:#d5d8e0;--main:#1d4ed8;--soft:#e8eefc;--dim:#5b6270}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1015;--card:#1a1d25;--line:#343946;--main:#3b6cf0;--soft:#1e2a4a;--dim:#a0a7b6}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{font:17px/1.4 -apple-system,system-ui,sans-serif;margin:0;background:var(--bg);-webkit-text-size-adjust:100%}
+main{max-width:680px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom))}
+h1{font-size:26px;margin:0 0 2px}.dim{color:var(--dim);font-size:15px;margin:0}
+article{background:var(--card);border-radius:14px;padding:16px;margin:12px 0}
+h2{font-size:18px;margin:0 0 2px;overflow-wrap:anywhere}h3{font-size:15px;margin:16px 0 0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+button,.btn{font:inherit;font-weight:500;min-height:46px;padding:10px 12px;border:0;border-radius:10px;background:var(--soft);color:inherit;text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+.yes{background:var(--main);color:#fff}.wide{grid-column:1/-1}.plain{background:none;color:var(--dim)}
+input{font:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;margin:6px 0 10px;background:var(--card);color:inherit}
+nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:220px;background:none;color:var(--dim)}nav button[aria-current=true]{background:var(--soft);color:inherit;font-weight:700}
+#msg{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;padding:12px 14px;border-radius:10px;background:#111827;color:#fff;text-align:center}
+</style></head><body><main>
+<h1 id="title">Jobpilot</h1><p id="hint" class="dim"></p>
+<form id="login" hidden><label>Token<input id="token" type="password" autocomplete="off" required></label><button class="yes" style="width:100%">Open</button></form>
+<div id="list"></div></main>
+<nav id="nav" hidden><button data-tab="check"></button><button data-tab="send"></button><button data-tab="done"></button></nav>
+<div id="msg" role="status" hidden></div>
 <script>
 const $ = (id) => document.getElementById(id);
-let token = localStorage.getItem('token') || '', apps = [];
+// The home-screen icon keeps the address it was made from, so the key may come from "#key=..." (never sent to the server).
+let token = new URLSearchParams(location.hash.slice(1)).get('key') || localStorage.getItem('token') || '', apps = [], me = {}, tab = 'check', timer;
+const TABS = { check: ['Check', 'Read the CV and letter, then accept or skip.', ['ready', 'failed', 'queued']], send: ['Send', 'Do the steps from top to bottom. You press send on the company\u2019s form.', ['approved']], done: ['Done', 'Sent and skipped applications.', ['sent', 'skipped']] };
+function say(text) { $('msg').textContent = text; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('msg').hidden = true; }, 3500); }
 async function api(path, body) {
-  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) });
-  const d = await r.json();
-  if (r.status === 401) { localStorage.removeItem('token'); $('login').hidden = false; $('main').hidden = true; }
+  let r, d;
+  try { r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) }); d = await r.json(); } catch { throw new Error('No connection. Is Tailscale switched on?'); }
+  if (r.status === 401) { localStorage.removeItem('token'); $('login').hidden = false; $('nav').hidden = true; $('list').replaceChildren(); }
   if (!r.ok) throw new Error(d.error);
   return d;
 }
 function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
-const guard = (fn) => async () => { $('msg').textContent = ''; try { await fn(); } catch (e) { $('msg').textContent = e.message; } };
-const button = (text, fn, cls = '') => el('button', { textContent: text, className: cls, onclick: guard(fn) });
-const decide = (a, decision) => async () => { await api('/applications/decide', { id: a.id, decision }); await load(); };
-const pdf = (a, name) => async () => {
-  const tab = window.open('', '_blank');
-  try {
-    const d = await api(`/applications/file?id=${a.id}&name=${name}`);
-    const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(d.pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' }));
-    if (tab) tab.location = url; else location = url;
-  } catch (e) { if (tab) tab.close(); throw e; }
-};
-const link = (url, text) => /^https:\/\//.test(url || '') ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: text, className: 'btn' }) : null;
-function draw() {
-  const list = apps.filter((a) => a.status === $('show').value);
-  const n = (s) => apps.filter((a) => a.status === s).length;
-  $('count').textContent = `${n('ready')} to check · ${n('approved')} accepted · ${n('sent')} sent`;
-  $('list').replaceChildren(...(list.length ? list.map((a) => el('article', {}, el('b', { textContent: a.title }), el('span', { className: 'sub', textContent: [a.company, a.location, a.note].filter(Boolean).join(' · ') }),
-    el('div', { className: 'row' },
-      a.lang && button('CV', pdf(a, 'cv')), a.lang && button('Letter', pdf(a, 'letter')), link(a.apply_url || a.url, 'Job page'),
-      a.status === 'ready' && button('Accept', decide(a, 'approved'), 'yes'), ['ready', 'failed'].includes(a.status) && button('Skip', decide(a, 'skipped')),
-      a.status === 'approved' && button('Mark as sent', decide(a, 'sent'), 'yes'), (a.status === 'approved' || (a.status === 'skipped' && a.lang)) && button('Undo', decide(a, 'ready'))))) : [el('p', { className: 'sub', textContent: 'Nothing here.' })]));
+const button = (text, fn, cls = '') => el('button', { type: 'button', textContent: text, className: cls, onclick: async () => { try { await fn(); } catch (e) { say(e.message); } } });
+const link = (url, text, cls = '') => el('a', { href: /^https:\/\//.test(url || '') || /^\/f\//.test(url || '') ? url : '#', target: '_blank', rel: 'noopener noreferrer', textContent: text, className: 'btn ' + cls });
+const row = (...kids) => el('div', { className: 'row' }, ...kids);
+const decide = (a, decision, done) => async () => { const r = await api('/applications/decide', { id: a.id, decision }); await load(); say(r.changed ? done : 'This was already changed.'); };
+function copy(label, text) { // navigator.clipboard needs https
+  return button(label, () => { const t = el('textarea', { value: text, readOnly: true, style: 'position:fixed;top:0;opacity:0' }); document.body.append(t); t.focus(); t.setSelectionRange(0, text.length); const ok = document.execCommand('copy'); t.remove(); say(ok ? `Copied: ${text}` : text); });
 }
-async function load() { apps = (await api('/applications')).applications; localStorage.setItem('token', token); $('login').hidden = true; $('main').hidden = false; draw(); }
-$('show').onchange = draw;
-$('login').onsubmit = (e) => { e.preventDefault(); token = $('token').value.trim(); $('token').value = ''; guard(load)(); };
-if (token) guard(load)(); else $('login').hidden = false;
+function card(a) {
+  const docs = a.cv_url && row(link(a.cv_url, 'CV'), link(a.letter_url, 'Letter'));
+  const top = [el('h2', { textContent: a.title }), el('p', { className: 'dim', textContent: [a.company, a.location, a.open ? '' : 'no longer online'].filter(Boolean).join(' · ') }), a.note && el('p', { className: 'dim', textContent: a.note })];
+  if (a.status === 'queued') return el('article', {}, ...top, el('p', { className: 'dim', textContent: 'The CV is being written\u2026' }));
+  if (a.status === 'ready' || a.status === 'failed') return el('article', {}, ...top, docs, row(link(a.url, 'Read the job ad', 'wide'), a.status === 'ready' && button('Accept', decide(a, 'approved', 'Accepted. It is under Send now.'), 'yes'), button('Skip', decide(a, 'skipped', 'Skipped.'), a.status === 'ready' ? '' : 'wide')));
+  if (a.status === 'approved') return el('article', {}, ...top,
+    el('h3', { textContent: '1. Save both files' }), el('p', { className: 'dim', textContent: 'Open each one, tap Share, then \u201cSave to Files\u201d.' }), docs,
+    el('h3', { textContent: '2. Open the form and apply' }), row(link(a.send_url, 'Open application form', 'yes wide')),
+    el('h3', { textContent: 'Tap to copy' }), row(...Object.entries(me).map(([k, v]) => copy(k, v))),
+    el('h3', { textContent: '3. After you sent it' }), row(button('I sent it', decide(a, 'sent', 'Marked as sent. Good luck!'), 'yes'), button('Back to Check', decide(a, 'ready', 'Moved back.'))));
+  return el('article', {}, ...top, row(el('p', { className: 'dim', textContent: a.status === 'sent' ? 'Sent' : 'Skipped' }), a.status === 'skipped' && a.lang && button('Undo', decide(a, 'ready', 'Moved back to Check.'))), docs);
+}
+function draw() {
+  $('title').textContent = TABS[tab][0]; $('hint').textContent = TABS[tab][1];
+  for (const b of $('nav').children) { const t = TABS[b.dataset.tab]; b.textContent = `${t[0]} (${apps.filter((a) => t[2].includes(a.status)).length})`; b.setAttribute('aria-current', b.dataset.tab === tab); }
+  const list = apps.filter((a) => TABS[tab][2].includes(a.status));
+  $('list').replaceChildren(...(list.length ? list.map(card) : [el('article', {}, el('p', { className: 'dim', textContent: tab === 'send' ? 'Nothing to send. Accept an application first.' : 'Nothing here right now.' }))]));
+}
+async function load() { const d = await api('/applications'); apps = d.applications; me = d.me; localStorage.setItem('token', token); $('login').hidden = true; $('nav').hidden = false; draw(); }
+const open = () => load().catch((e) => say(e.message));
+for (const b of $('nav').children) b.onclick = () => { tab = b.dataset.tab; draw(); scrollTo(0, 0); };
+$('login').onsubmit = (e) => { e.preventDefault(); token = $('token').value.trim(); $('token').value = ''; open(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token) open(); });
+if (token) open(); else $('login').hidden = false;
 </script></body></html>

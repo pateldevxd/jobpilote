@@ -126,7 +126,7 @@ def queue_applications(db, keys):
 
 def list_applications(db):
     return [dict(r) for r in db.execute("""SELECT a.id, a.job_key, a.status, a.lang, a.focus, a.note, a.made_at, j.title, j.company, j.location,
-        j.url, j.apply_url, j.open, j.posted_at FROM applications a JOIN jobs j ON j.key=a.job_key ORDER BY a.id DESC LIMIT 1000""")]
+        j.source, j.url, j.apply_url, j.open, j.posted_at FROM applications a JOIN jobs j ON j.key=a.job_key ORDER BY a.id DESC LIMIT 1000""")]
 
 
 def decide_application(db, app_id, decision):

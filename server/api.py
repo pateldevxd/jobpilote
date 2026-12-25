@@ -1,7 +1,8 @@
 """Private JSON API for the DorkPilot extension. Standard library only.
 
-Every request except the empty page at / needs "Authorization: Bearer <token>". Listen on the Tailscale address, never on a public one.
-  GET  /                            page to read and accept applications (holds no data, asks for the token)
+Every request except the first two lines needs "Authorization: Bearer <token>". Listen on the Tailscale address, never on a public one.
+  GET  /, /icon.png                 web app to accept and send applications (holds no data, asks for the token)
+  GET  /f/<id>/<cv|letter>/<until>/<signature>/<file name>    one PDF for a browser, no token: the link works for one hour
   GET  /status                      last run, running, counts
   GET  /jobs?days=2&hidden=1        jobs, newest first
   POST /jobs/status {keys, status}  new | seen | saved | applied | hidden
@@ -16,13 +17,16 @@ Every request except the empty page at / needs "Authorization: Bearer <token>". 
 """
 import base64
 import fcntl
+import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -107,15 +111,40 @@ def feeds_enable(db, _q, b):
     return {"changed": n}
 
 
+LINK_SECONDS = 3600
+
+
+def sign(token, app_id, name, until):
+    return hmac.new(token.encode(), f"{app_id}/{name}/{until}".encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def file_name(person, name, company):
+    text = "_".join([person, {"cv": "CV", "letter": "Cover_Letter"}[name], company])
+    return re.sub(r"[^A-Za-z0-9]+", "_", text.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))).strip("_")[:80] + ".pdf"
+
+
 def applications(db, _q, _b):
-    return {"applications": store.list_applications(db)}
+    path = store.DATA / "profile.json"
+    p = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    first, _, last = p.get("name", "").rpartition(" ")
+    me = {"First name": first, "Last name": last, "Email": p.get("email"), "Phone": p.get("phone"), "LinkedIn": p.get("linkedin") and "https://" + p["linkedin"], "City": p.get("city")}
+    token, until, out = load_token(), int(time.time()) + LINK_SECONDS, store.list_applications(db)
+    for a in out:
+        # Arbeitnow forwards <job page>/apply to the company's own form.
+        a["send_url"] = a["apply_url"] or (a["url"].split("?")[0].rstrip("/") + "/apply" if a["source"] == "arbeitnow" else a["url"])
+        for name in documents.FILES if a["lang"] else ():
+            a[name + "_url"] = f"/f/{a['id']}/{name}/{until}/{sign(token, a['id'], name, until)}/{file_name(p.get('name', ''), name, a['company'])}"
+    return {"applications": out, "me": {k: v for k, v in me.items() if v}}
+
+
+def pdf_path(app_id, name):
+    if not re.fullmatch(r"[0-9]{1,11}", app_id) or name not in documents.FILES:
+        raise ValueError("unknown file")
+    return store.DATA / "applications" / str(int(app_id)) / documents.FILES[name]
 
 
 def applications_file(db, q, _b):
-    app_id, name = q.get("id", [""])[0], q.get("name", [""])[0]
-    if not (app_id.isascii() and app_id.isdigit() and len(app_id) < 12) or name not in documents.FILES:
-        raise ValueError("unknown file")
-    path = store.DATA / "applications" / str(int(app_id)) / documents.FILES[name]
+    path = pdf_path(q.get("id", [""])[0], q.get("name", [""])[0])
     if not path.is_file():
         raise ValueError("this file has not been written yet")
     return {"name": path.name, "pdf": base64.b64encode(path.read_bytes()).decode()}
@@ -156,18 +185,38 @@ def make_server(host, port, token, connect=store.connect):
             self.end_headers()
             self.wfile.write(body)
 
-        def page(self):
-            body = (Path(__file__).parent / "review.html").read_bytes()
+        def send_file(self, path, kind, extra=()):
+            body = path.read_bytes()
             self.send_response(200)
-            for k, v in (("Content-Type", "text/html; charset=utf-8"), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"), ("X-Frame-Options", "DENY"),
-                         ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'")):
+            for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), *extra):
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(body)
 
+        def public(self):
+            """The empty web app, its icon and signed PDF links. -> True when answered"""
+            here = Path(__file__).parent
+            if self.path == "/":
+                self.send_file(here / "review.html", "text/html; charset=utf-8", (("X-Frame-Options", "DENY"), ("Content-Security-Policy",
+                    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'")))
+                return True
+            if self.path == "/icon.png":
+                self.send_file(here / "icon.png", "image/png")
+                return True
+            m = re.fullmatch(r"/f/([0-9]{1,11})/(cv|letter)/([0-9]{1,12})/([0-9a-f]{40})/([A-Za-z0-9_]{1,80}\.pdf)", self.path)
+            if not m:
+                return False
+            app_id, name, until, given, shown = m.groups()
+            path = pdf_path(app_id, name)
+            if not hmac.compare_digest(given, sign(token, app_id, name, until)) or int(until) < time.time() or not path.is_file():
+                self.reply(403, {"error": "This link has expired. Open the app again."})
+            else:
+                self.send_file(path, "application/pdf", (("Content-Disposition", f'inline; filename="{shown}"'),))
+            return True
+
         def handle_request(self):
-            if self.command == "GET" and self.path == "/":
-                return self.page()
+            if self.command == "GET" and self.public():
+                return
             given = self.headers.get("Authorization") or ""
             if not hmac.compare_digest(given.encode(), ("Bearer " + token).encode()):
                 self.close_connection = True

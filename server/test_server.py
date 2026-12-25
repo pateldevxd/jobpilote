@@ -175,6 +175,41 @@ PROFILE = {
                                              "work": ["w"], "opener": "O.", "letter": [["H.", "T."]]} for lang in ("de", "en")}} for name, rx in (("data", "daten|data"), ("ai", r"\bki\b"))}}
 
 
+class PhoneApp(unittest.TestCase):
+    def test_links(self):
+        db = store.connect()
+        store.add_feeds(db, [F.make_feed("greenhouse", "phone")])
+        collect.run(db, lambda u: json.dumps(GH if "phone" in u else {"jobs": []}), NOW)
+        key = "greenhouse:phone:1"
+        store.queue_applications(db, [key])
+        with db:
+            db.execute("UPDATE applications SET lang='de', status='ready', made_at=1 WHERE job_key=?", (key,))
+        a = next(x for x in api.applications(db, {}, {})["applications"] if x["job_key"] == key)
+        folder = store.DATA / "applications" / str(a["id"])
+        folder.mkdir(parents=True)
+        (folder / "cv.pdf").write_bytes(b"%PDF")
+        s = api.make_server("127.0.0.1", 0, api.load_token())
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+
+        def code(path):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{s.server_port}{path}") as r:
+                    return r.status, r.read()
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, b""
+        self.assertEqual(code(a["cv_url"]), (200, b"%PDF"))
+        self.assertEqual(code("/")[0], 200)
+        parts = a["cv_url"].split("/")
+        for n, bad in ((2, "999"), (3, "letter"), (4, "9999999999"), (5, "0" * 40)):
+            self.assertEqual(code("/".join(parts[:n] + [bad] + parts[n + 1:]))[0], 403)
+        old = "1000000000"
+        self.assertEqual(code(f"/f/{a['id']}/cv/{old}/{api.sign(api.load_token(), a['id'], 'cv', old)}/x.pdf")[0], 403)
+        self.assertEqual((code("/applications")[0], code("/f/1/../../token")[0]), (401, 401))
+        self.assertEqual(api.file_name("Ada Test", "letter", "Büro & Söhne GmbH"), "Ada_Test_Cover_Letter_Buero_Soehne_GmbH.pdf")
+        s.shutdown(); s.server_close(); db.close()
+
+
 class Documents(unittest.TestCase):
     def ad(self, title, text, **k):
         return {"title": title, "description": text, "company": "A & B_GmbH", "location": "50667 Köln, Deutschland", "type": "werkstudent", "source": "arbeitnow", **k}

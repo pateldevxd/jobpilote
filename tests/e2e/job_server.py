@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-e2e-")
+Path(os.environ["JOBPILOT_DATA"], "token").write_text(sys.argv[1])
+Path(os.environ["JOBPILOT_DATA"], "profile.json").write_text('{"name": "Ada Test", "email": "ada@example.de", "phone": "+49 1", "city": "Ulm"}')
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
 import api, collect, feeds, store  # noqa: E401, E402
 
