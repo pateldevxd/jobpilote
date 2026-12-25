@@ -139,14 +139,16 @@ def list_applications(db):
 
 
 def decide_application(db, app_id, decision):
-    """approved | skipped for a written one, sent for an approved one, ready to undo. "sent" also marks the job as applied."""
-    allowed = {"approved": ("ready",), "skipped": ("ready", "failed", "approved"), "sent": ("approved",), "ready": ("approved", "skipped")}
+    """approved | skipped for a written one, sent for an approved one, ready to undo, unsent when "sent" was a mistake. "sent" also marks the job as applied."""
+    allowed = {"approved": ("ready",), "skipped": ("ready", "failed", "approved"), "sent": ("approved",), "ready": ("approved", "skipped"), "unsent": ("sent",)}
     if decision not in allowed:
         raise ValueError("unknown decision")
     with db:
         marks = ",".join("?" * len(allowed[decision]))
         extra = " AND made_at>0" if decision == "ready" else ""
-        n = db.execute(f"UPDATE applications SET status=?, decided_at=? WHERE id=? AND status IN ({marks}){extra}", (decision, now_ms(), app_id, *allowed[decision])).rowcount
+        n = db.execute(f"UPDATE applications SET status=?, decided_at=? WHERE id=? AND status IN ({marks}){extra}", ({"unsent": "approved"}.get(decision, decision), now_ms(), app_id, *allowed[decision])).rowcount
         if n and decision == "sent":
             db.execute("UPDATE jobs SET status='applied' WHERE key=(SELECT job_key FROM applications WHERE id=?)", (app_id,))
+        if n and decision == "unsent":
+            db.execute("UPDATE jobs SET status='seen' WHERE status='applied' AND key=(SELECT job_key FROM applications WHERE id=?)", (app_id,))
     return n

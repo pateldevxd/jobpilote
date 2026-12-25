@@ -324,8 +324,10 @@ class Live:
 
     # ---------- the phone ----------
 
-    def describe(self):
-        self.used = self.seen = time.time()
+    def describe(self, peek=False):
+        """peek: the app only asks whether it is your turn, nobody looks at the form."""
+        if not peek:
+            self.used = self.seen = time.time()
         captcha = False
         if self.state == "ready":
             if self.chrome.closed:

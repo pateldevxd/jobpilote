@@ -195,9 +195,9 @@ def live_start(db, _q, b):
     return live_state()
 
 
-def live_state(*_):
+def live_state(_db=None, q=None, _b=None):
     now = live.current()
-    return now.describe() if now else {"state": "closed"}
+    return now.describe(peek="peek" in (q or {})) if now else {"state": "closed"}
 
 
 def live_do(_db, _q, b):

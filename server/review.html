@@ -48,7 +48,7 @@ function el(tag, props, ...kids) { const e = Object.assign(document.createElemen
 const button = (text, fn, cls = '') => el('button', { type: 'button', textContent: text, className: cls, onclick: async () => { try { await fn(); } catch (e) { say(e.message); } } });
 const link = (url, text, cls = '') => el('a', { href: /^https:\/\//.test(url || '') || /^\/f\//.test(url || '') ? url : '#', target: '_blank', rel: 'noopener noreferrer', textContent: text, className: 'btn ' + cls });
 const row = (...kids) => el('div', { className: 'row' }, ...kids);
-const decide = (a, decision, done) => async () => { const r = await api('/applications/decide', { id: a.id, decision }); await load(); say(r.changed ? done : 'This was already changed.'); };
+const decide = (a, decision, done, ask) => async () => { if (ask && !confirm(ask)) return; const r = await api('/applications/decide', { id: a.id, decision }); await load(); say(r.changed ? done : 'This was already changed.'); };
 function copy(label, text) { // navigator.clipboard needs https
   return button(label, () => { const t = el('textarea', { value: text, readOnly: true, style: 'position:fixed;top:0;opacity:0' }); document.body.append(t); t.focus(); t.setSelectionRange(0, text.length); const ok = document.execCommand('copy'); t.remove(); say(ok ? `Copied: ${text}` : text); });
 }
@@ -62,9 +62,10 @@ function card(a) {
     el('details', {}, el('summary', { textContent: 'Do it by hand instead' }),
     el('h3', { textContent: '1. Save both files' }), el('p', { className: 'dim', textContent: 'Open each one, tap Share, then \u201cSave to Files\u201d.' }), docs,
     el('h3', { textContent: '2. Open the form and apply' }), row(link(a.send_url, 'Open application form', 'yes wide')),
-    el('h3', { textContent: 'Tap to copy' }), ...copies()),
-    el('h3', { textContent: 'After you sent it' }), row(button('I sent it', decide(a, 'sent', 'Marked as sent. Good luck!'), 'yes'), button('Back to Check', decide(a, 'ready', 'Moved back.'))));
-  return el('article', {}, ...top, row(el('p', { className: 'dim', textContent: a.status === 'sent' ? 'Sent' : 'Skipped' }), a.status === 'skipped' && a.lang && button('Undo', decide(a, 'ready', 'Moved back to Check.'))), docs);
+    el('h3', { textContent: 'Tap to copy' }), ...copies(),
+    el('h3', { textContent: '3. After you sent it yourself' }), row(button('I sent it myself', decide(a, 'sent', 'Marked as sent. Good luck!', `This sends nothing. Did you send the application to ${a.company} yourself on their website?`), 'wide'))),
+    row(button('Back to Check', decide(a, 'ready', 'Moved back.'), 'wide')));
+  return el('article', {}, ...top, row(el('p', { className: 'dim', textContent: a.status === 'sent' ? 'Sent' : 'Skipped' }), a.status === 'skipped' && a.lang && button('Undo', decide(a, 'ready', 'Moved back to Check.')), a.status === 'sent' && button('Not sent', decide(a, 'unsent', 'Back under Send.', `Put ${a.company} back? If it was already sent, they could get it twice.`))), docs);
 }
 const MAIN = ['First name', 'Last name', 'Email', 'Phone', 'City', 'LinkedIn'];
 function copies() {
@@ -101,7 +102,7 @@ let live = null, liveInfo = null, auto = { on: false };
 // A form of the autopilot that waits for you at its CAPTCHA opens by itself.
 async function lookForCaptcha() {
   if (live || document.hidden || !token || !$('login').hidden || tab === 'me') return;
-  const s = await api('/live').catch(() => null);
+  const s = await api('/live?peek=1').catch(() => null);
   if (!s || live || s.turn !== 'captcha') return;
   live = { id: s.id, company: s.company, attached: true }; liveInfo = s;
   $('lvTitle').textContent = s.company; $('lvHint').textContent = TURN.captcha; $('live').dataset.turn = 'captcha'; $('lvText').value = ''; $('shot').hidden = true; $('live').hidden = false;

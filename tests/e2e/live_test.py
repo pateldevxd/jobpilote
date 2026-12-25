@@ -121,7 +121,6 @@ def main():
     live.stop()
     assert v.chrome.proc.poll() is not None and not (live.store.DATA / "browser").exists() and live.current() is None
     print("phone view: all checks passed")
-    automatic()
 
 
 def automatic():
@@ -149,7 +148,6 @@ def automatic():
     assert len(SENT) == 1 and marked == [1] and "why=Because" in SENT[0] and "news" not in SENT[0], SENT
     live.stop()
     print("automatic round: all checks passed")
-    late()
 
 
 def late():
@@ -168,8 +166,14 @@ def late():
     wait(lambda: v.sent, "sent")
     assert len(SENT) == 1
     live.stop()
+    print("late puzzle: all checks passed")
+
+
+def slow():
+    """You were tapping when time ran out: a new puzzle. You solved it: never press again."""
+    me = {"values": {**ME["values"], "auto_send": "yes"}, "extra": []}
     live.PUZZLE_LIFE = 3
-    for path, times in (("/slow", 2), ("/token", 1)):  # you were tapping when time ran out | you solved it: never press again
+    for path, times in (("/slow", 2), ("/token", 1)):
         SENT.clear()
         v = live.start({**APP, "send_url": APP["send_url"].replace("/job", path)}, lambda: me, lambda n: (n + ".pdf", b"%PDF"), https_only=False)
         wait(lambda: v.state != "opening", "opening")
@@ -185,7 +189,7 @@ def late():
             v.do({"do": "tap", "x": 120, "y": 330})
             wait(lambda: v.sent, "sent after the second puzzle")
         live.stop()
-    print("late puzzle: all checks passed")
+    print("slow puzzle: all checks passed")
 
 
 def serve():
@@ -213,4 +217,11 @@ def serve():
     server.serve_forever()
 
 
-serve() if "serve" in sys.argv else main()
+def everything():
+    """Each part in its own process with its own browser, all at once: they mostly wait."""
+    import subprocess
+    parts = [subprocess.Popen([sys.executable, "-B", __file__, name]) for name in ("view", "automatic", "late", "slow")]
+    sys.exit(1 if sum(p.wait() != 0 for p in parts) else 0)
+
+
+{"serve": serve, "view": main, "automatic": automatic, "late": late, "slow": slow}.get((sys.argv + [""])[1], everything)()

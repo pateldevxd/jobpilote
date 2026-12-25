@@ -336,6 +336,10 @@ class Documents(unittest.TestCase):
         self.assertEqual((store.decide_application(db, app["id"], "approved"), store.queue_applications(db, [app["job_key"]])), (1, 0))
         self.assertEqual(store.decide_application(db, app["id"], "sent"), 1)
         self.assertEqual(store.list_jobs(db)[0]["status"], "applied")
+        self.assertEqual(store.decide_application(db, app["id"], "unsent"), 1)  # marked by mistake
+        self.assertEqual((store.list_applications(db)[0]["status"], store.list_jobs(db)[0]["status"]), ("approved", "seen"))
+        self.assertEqual(store.decide_application(db, app["id"], "unsent"), 0)
+        self.assertEqual(store.decide_application(db, app["id"], "sent"), 1)
         self.assertEqual(store.decide_application(db, app["id"], "skipped"), 0)
 
     def test_failure_is_kept(self):
