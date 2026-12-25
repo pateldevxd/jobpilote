@@ -47,3 +47,10 @@
 ## Next ideas
 - Real .xlsx export.
 - Per-engine selector overrides in Settings.
+
+## Applications (CV and cover letter per job)
+
+- `server/documents.py` writes a LaTeX CV and letter for new good Werkstudent matches (last 14 days, at most 15 per run) and for saved jobs, in the language of the ad. Tectonic compiles them on the job server. It must be at `~/jobpilot/bin/tectonic` there; `install.sh` does not install it.
+- Every fact and sentence comes from `profile.json` in `~/jobpilot-data` (source: `server/private/`, not in git). The program selects and orders them; there is no AI text. Each document must be exactly one page, otherwise it is marked as failed.
+- Approve, skip and "Mark as sent" are on the New jobs page. **Nothing is sent automatically yet.**
+- Seen on one page per system: Ashby and Lever application pages load a CAPTCHA, so those will always need you. Arbeitnow job pages show no direct apply link in their HTML. Bosch (SmartRecruiters) and Personio job pages showed no CAPTCHA; their application forms are not checked yet.

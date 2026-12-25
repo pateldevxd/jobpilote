@@ -20,6 +20,12 @@ db = store.connect()
 store.add_feeds(db, [feeds.make_feed("greenhouse", "example", "Example GmbH")])
 jobs = [ad(1, "Werkstudent Data Analytics", 1), ad(2, "Praktikum Machine Learning", 1), ad(3, "Werkstudent Steuern", 1), ad(4, "Senior Data Engineer", 1), ad(5, "Werkstudent Python Old Ad", 6)]
 collect.run(db, lambda url: json.dumps({"jobs": jobs}))
+store.queue_applications(db, [j["key"] for j in store.list_jobs(db) if j["title"] == "Werkstudent Data Analytics"])
+with db:
+    db.execute("UPDATE applications SET status='ready', lang='de', focus='data', made_at=1")
+folder = store.DATA / "applications" / "1"
+folder.mkdir(parents=True)
+(folder / "cv.pdf").write_bytes(b"%PDF-1.4 test")
 db.close()
 server = api.make_server("127.0.0.1", 0, sys.argv[1])
 print(f"http://127.0.0.1:{server.server_port}", flush=True)

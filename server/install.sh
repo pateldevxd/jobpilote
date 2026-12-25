@@ -8,6 +8,10 @@ python3 -B -m unittest -q
 ssh "$target" 'mkdir -p ~/jobpilot ~/.config/systemd/user'
 scp -q ./*.py companies.json "$target:jobpilot/"
 scp -q jobpilot.service jobpilot.timer jobpilot-api.service "$target:.config/systemd/user/"
+if [ -d private ]; then # your CV facts and photo
+  ssh "$target" 'mkdir -p -m 700 ~/jobpilot-data'
+  scp -q private/* "$target:jobpilot-data/"
+fi
 ssh "$target" 'export XDG_RUNTIME_DIR=/run/user/$(id -u)
 systemctl --user daemon-reload
 systemctl --user enable -q --now jobpilot.timer jobpilot-api.service

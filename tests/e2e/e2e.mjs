@@ -473,6 +473,16 @@ async function main() {
     await waitFor(async () => (await evalIn('document.getElementById("njFeeds").textContent')).includes('feedtest') || (await evalIn('document.getElementById("njFeeds").textContent')).includes('Feed Test'), 10000, 'feed from company').then(() => check('Company on Personio becomes a job feed', () => {}));
     const njExp = await evalIn('window.__dp.exportNewJobs()');
     check('New jobs export', () => { assert.ok(njExp.content.startsWith('\uFEFFCompany;Job;Location;Posted;')); assert.ok(njExp.content.includes('Data Analytics')); });
+    const aq = () => evalIn('document.getElementById("aqRows").textContent');
+    const aqClick = (label) => evalIn(`[...document.querySelectorAll('#aqRows button')].find((b) => b.textContent === '${label}').click()`);
+    const aqBefore = await aq();
+    const pdf = await cmd('server', { path: '/applications/file?id=1&name=cv' });
+    await aqClick('Approve');
+    await waitFor(async () => (await aq()).includes('approved, not sent'), 10000, 'approved application');
+    const aqApproved = await aq();
+    await aqClick('Mark as sent');
+    await waitFor(async () => (await aq()).includes('Nothing here yet'), 10000, 'sent application');
+    check('Application: PDF loads, approve comes before "sent"', () => { assert.ok(aqBefore.includes('to check') && !aqBefore.includes('Mark as sent')); assert.ok(aqApproved.includes('Open apply page')); assert.ok(atob(pdf.pdf).startsWith('%PDF')); });
     const leak = JSON.stringify([await db('logs'), await evalIn('window.__dp.buildDiagnostics()'), await evalIn("window.__dp.exportData('report', 'json')")]);
     check('Server token is in no log, diagnostics or report', () => assert.ok(!leak.includes(T)));
     if (process.env.E2E_SHOT) {

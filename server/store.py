@@ -7,6 +7,7 @@ from pathlib import Path
 
 DATA = Path(os.environ.get("JOBPILOT_DATA", Path.home() / "jobpilot-data"))
 STATUSES = ("new", "seen", "saved", "applied", "hidden")
+APPLICATION_STATUSES = ("queued", "ready", "failed", "approved", "sent", "skipped")
 KEEP_DAYS = 90
 
 SCHEMA = """
@@ -18,6 +19,8 @@ CREATE TABLE IF NOT EXISTS jobs (key TEXT PRIMARY KEY, feed_id TEXT, source TEXT
   last_seen INTEGER, open INTEGER DEFAULT 1, type TEXT, category TEXT, score INTEGER, verdict TEXT, reasons TEXT,
   status TEXT DEFAULT 'new');
 CREATE INDEX IF NOT EXISTS jobs_posted ON jobs (posted_at);
+CREATE TABLE IF NOT EXISTS applications (id INTEGER PRIMARY KEY, job_key TEXT UNIQUE, status TEXT DEFAULT 'queued', lang TEXT DEFAULT '',
+  focus TEXT DEFAULT '', note TEXT DEFAULT '', made_at INTEGER DEFAULT 0, decided_at INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -82,7 +85,7 @@ def prune(db, now):
     """Old ads you did nothing with are deleted; saved and applied ones stay."""
     limit = now - KEEP_DAYS * 86400_000
     with db:
-        db.execute("DELETE FROM jobs WHERE status NOT IN ('saved','applied') AND last_seen<?", (limit,))
+        db.execute("DELETE FROM jobs WHERE status NOT IN ('saved','applied') AND last_seen<? AND key NOT IN (SELECT job_key FROM applications)", (limit,))
         db.execute("UPDATE jobs SET open=0 WHERE last_seen<?", (now - 30 * 86400_000,))
 
 
@@ -108,3 +111,33 @@ def set_status(db, keys, status):
         raise ValueError("unknown status")
     with db:
         return sum(db.execute("UPDATE jobs SET status=? WHERE key=?", (status, k)).rowcount for k in keys)
+
+
+def queue_applications(db, keys):
+    """Asks for a CV and letter for each known job. A failed or skipped one is written again. -> number queued"""
+    n = 0
+    with db:
+        for k in keys:
+            if db.execute("SELECT 1 FROM jobs WHERE key=?", (k,)).fetchone():
+                n += db.execute("""INSERT INTO applications (job_key) VALUES (?) ON CONFLICT(job_key) DO UPDATE SET status='queued', note=''
+                    WHERE status IN ('failed','skipped','ready')""", (k,)).rowcount
+    return n
+
+
+def list_applications(db):
+    return [dict(r) for r in db.execute("""SELECT a.id, a.job_key, a.status, a.lang, a.focus, a.note, a.made_at, j.title, j.company, j.location,
+        j.url, j.apply_url, j.open, j.posted_at FROM applications a JOIN jobs j ON j.key=a.job_key ORDER BY a.id DESC LIMIT 1000""")]
+
+
+def decide_application(db, app_id, decision):
+    """approved | skipped for a written one, sent for an approved one, ready to undo. "sent" also marks the job as applied."""
+    allowed = {"approved": ("ready",), "skipped": ("ready", "failed", "approved"), "sent": ("approved",), "ready": ("approved", "skipped")}
+    if decision not in allowed:
+        raise ValueError("unknown decision")
+    with db:
+        marks = ",".join("?" * len(allowed[decision]))
+        extra = " AND made_at>0" if decision == "ready" else ""
+        n = db.execute(f"UPDATE applications SET status=?, decided_at=? WHERE id=? AND status IN ({marks}){extra}", (decision, now_ms(), app_id, *allowed[decision])).rowcount
+        if n and decision == "sent":
+            db.execute("UPDATE jobs SET status='applied' WHERE key=(SELECT job_key FROM applications WHERE id=?)", (app_id,))
+    return n

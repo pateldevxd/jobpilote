@@ -5,3 +5,6 @@ node_modules/
 Thumbs.db
 CLAUDE.md
 __pycache__/
+
+# Your CV facts and photo (personal data)
+server/private/

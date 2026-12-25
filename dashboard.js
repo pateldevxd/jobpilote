@@ -678,6 +678,7 @@ $('coStatus').onchange = () => { coPage = 0; renderCompanies(); };
 
 let njPage = 0;
 let njJobs = [];
+let njApps = [];
 let njLoaded = ''; // which list njJobs holds, so filters don't ask the server again
 const server = (path, body) => chrome.runtime.sendMessage({ cmd: 'server', path, method: body ? 'POST' : 'GET', body }).then((r) => { if (r.error) throw new Error(r.error); return r; });
 
@@ -702,11 +703,13 @@ async function renderNewJobs(force) {
       njLoaded = stamp;
       drawFeeds(feeds.feeds);
     }
+    njApps = (await server('/applications')).applications;
     $('njMsg').textContent = '';
   } catch (e) {
     $('njMsg').textContent = e.message;
     return;
   }
+  drawApplications();
   const run = st.lastRun || {};
   $('btnNjRun').disabled = st.running;
   setChildren($('njCards'),
@@ -737,11 +740,47 @@ function drawNewJobs() {
     h('td', { class: 'small nowrap' }, age(j.posted_at), j.date_source === 'first_seen' ? h('div', { class: 'sub' }, 'first seen') : null),
     h('td', { class: 'small' }, h('span', { class: 'badge ' + (j.verdict === 'match' ? 'ok' : 'warn') }, `${j.category} ${j.score}`), h('div', { class: 'sub' }, j.reasons.join(', '))),
     h('td', {}, j.apply_url ? link(j.apply_url, 'Apply') : link(j.url, 'Job page')),
-    h('td', { class: 'nowrap' }, act(j, 'saved', 'Save'), act(j, 'applied', 'Applied'), act(j, 'hidden', 'Hide'))))
+    h('td', { class: 'nowrap' }, njApps.some((a) => a.job_key === j.key) ? null : h('button', { onclick: () => makeApplication([j.key]) }, 'Write CV'), act(j, 'saved', 'Save'), act(j, 'applied', 'Applied'), act(j, 'hidden', 'Hide'))))
     : h('tr', {}, h('td', { colspan: 6, class: 'muted' }, 'No jobs for these filters. Try a longer time window or "All types".')));
   setChildren($('njPager'), h('span', {}, `${list.length} jobs · page ${njPage + 1}/${pages}`),
     h('button', { onclick: () => { njPage = Math.max(0, njPage - 1); drawNewJobs(); } }, '‹'),
     h('button', { onclick: () => { njPage = Math.min(pages - 1, njPage + 1); drawNewJobs(); } }, '›'));
+}
+
+// ---------- applications: CV and letter per job ----------
+
+const makeApplication = (keys) => njDo(() => server('/applications/make', { keys }), (r) => (r.queued ? 'Writing the CV and cover letter. They appear under Applications.' : 'Nothing to write.'));
+const decide = (a, decision) => njDo(() => server('/applications/decide', { id: a.id, decision }));
+
+async function openPdf(a, name) {
+  const tab = window.open('about:blank'); // opened before the wait, while the click still counts
+  try {
+    const { pdf } = await server(`/applications/file?id=${a.id}&name=${name}`);
+    const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' }));
+    if (tab) tab.location = url;
+    setTimeout(() => URL.revokeObjectURL(url), 600000);
+  } catch (e) { if (tab) tab.close(); toast(e.message); }
+}
+
+const AP_STATE = { queued: ['being written', ''], ready: ['to check', 'warn'], failed: ['failed', 'failed'], approved: ['approved, not sent', 'ok'], sent: ['sent', 'ok'], skipped: ['skipped', ''] };
+const AP_FOCUS = { data: 'Data', ai: 'AI', software: 'Software', testing: 'Testing', automation: 'Automation' };
+
+function drawApplications() {
+  const want = $('aqStatus').value;
+  const list = njApps.filter((a) => (want ? a.status === want : !['sent', 'skipped'].includes(a.status)));
+  $('aqCount').textContent = `${njApps.filter((a) => a.status === 'ready').length} to check · ${njApps.filter((a) => a.status === 'approved').length} approved · ${njApps.filter((a) => a.status === 'sent').length} sent`;
+  const btn = (label, fn, cls) => h('button', { class: cls || '', onclick: fn }, label);
+  setChildren($('aqRows'), list.length ? list.map((a) => h('tr', { 'data-app': a.id },
+    h('td', {}, h('b', {}, link(a.url, a.title)), h('div', { class: 'sub' }, `${a.company} · ${a.location || '—'}${a.open ? '' : ' · no longer online'}`)),
+    h('td', { class: 'nowrap' }, a.made_at && a.lang ? [btn('CV', () => openPdf(a, 'cv')), btn('Letter', () => openPdf(a, 'letter'))] : '—'),
+    h('td', { class: 'small' }, a.lang ? `${AP_FOCUS[a.focus] || a.focus}, ${a.lang === 'de' ? 'German' : 'English'}` : '—'),
+    h('td', { class: 'small' }, h('span', { class: 'badge ' + AP_STATE[a.status][1] }, AP_STATE[a.status][0]), a.note ? h('div', { class: 'sub' }, a.note) : null),
+    h('td', { class: 'nowrap' },
+      a.status === 'ready' ? btn('Approve', () => decide(a, 'approved'), 'primary') : null,
+      a.status === 'approved' ? [link(a.apply_url || a.url, 'Open apply page'), btn('Mark as sent', () => decide(a, 'sent'), 'primary'), btn('Undo', () => decide(a, 'ready'))] : null,
+      a.status === 'skipped' && a.lang ? btn('Undo', () => decide(a, 'ready')) : null,
+      ['ready', 'failed'].includes(a.status) ? [btn('Write again', () => makeApplication([a.job_key])), btn('Skip', () => decide(a, 'skipped'))] : null)))
+    : h('tr', {}, h('td', { colspan: 5, class: 'muted' }, 'Nothing here yet. Save a job, or click "Write CV" next to one.')));
 }
 
 function drawFeeds(feeds) {
@@ -800,6 +839,7 @@ $('btnNjSave').onclick = () => {
 };
 for (const id of ['njDays', 'njStatus']) $(id).onchange = () => { njPage = 0; renderNewJobs(true); };
 for (const id of ['njType', 'njCategory', 'njVerdict', 'njSource']) $(id).onchange = () => { njPage = 0; drawNewJobs(); };
+$('aqStatus').onchange = drawApplications;
 $('njSearch').oninput = () => { njPage = 0; drawNewJobs(); };
 
 // ---------- apply links ----------

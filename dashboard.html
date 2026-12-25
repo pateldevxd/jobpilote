@@ -223,6 +223,15 @@
       </table>
       <div id="njPager" class="row small"></div>
     </div>
+    <div class="card">
+      <h2>Applications</h2>
+      <p class="muted small">Your job server writes a CV and cover letter for new good Werkstudent matches and for every job you save. Read both, then approve. Nothing is sent by itself: after approving, open the apply page, send your application and mark it as sent.</p>
+      <div class="row wrap">
+        <select id="aqStatus"><option value="">Open ones</option><option value="ready">To check</option><option value="approved">Approved</option><option value="sent">Sent</option><option value="skipped">Skipped</option><option value="failed">Failed</option></select>
+        <span id="aqCount" class="muted small"></span>
+      </div>
+      <table class="tbl"><thead><tr><th>Job</th><th>Documents</th><th>Written for</th><th>State</th><th></th></tr></thead><tbody id="aqRows"></tbody></table>
+    </div>
     <details class="card"><summary>Sources</summary>
       <table class="tbl"><thead><tr><th>Company</th><th>System</th><th>Last run</th><th>Student jobs</th><th>State</th><th></th></tr></thead><tbody id="njFeeds"></tbody></table>
     </details>

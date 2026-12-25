@@ -1,9 +1,10 @@
 [Unit]
-Description=Jobpilot: collect student jobs from public feeds
+Description=Jobpilot: collect student jobs, then write CVs and letters
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 %h/jobpilot/collect.py
+ExecStart=/usr/bin/python3 %h/jobpilot/documents.py
 Nice=10
 MemoryMax=800M
 TimeoutStartSec=1800

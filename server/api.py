@@ -8,7 +8,12 @@ Every request needs "Authorization: Bearer <token>". Listen on the Tailscale add
   POST /feeds/add {feeds: [{system, slug, company}]}
   POST /feeds/enable {id, enabled}
   POST /run                         start the collector now
+  GET  /applications                CVs and letters written for jobs
+  GET  /applications/file?id=1&name=cv    one PDF (cv | letter) as base64
+  POST /applications/make {keys}    write a CV and letter for these jobs
+  POST /applications/decide {id, decision}    approved | skipped | sent | ready
 """
+import base64
 import fcntl
 import hmac
 import json
@@ -16,10 +21,12 @@ import os
 import secrets
 import subprocess
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import documents
 import feeds as F
 import store
 
@@ -44,11 +51,14 @@ def is_running():
         return True
 
 
+def start(script, *args):
+    p = subprocess.Popen([sys.executable, str(Path(__file__).parent / script), *args], start_new_session=True)
+    threading.Thread(target=p.wait, daemon=True).start()
+
+
 def start_run():
     if not is_running():
-        p = subprocess.Popen([sys.executable, str(Path(__file__).parent / "collect.py")], start_new_session=True)
-        import threading
-        threading.Thread(target=p.wait, daemon=True).start()
+        start("collect.py")
     return {"started": True}
 
 
@@ -96,8 +106,40 @@ def feeds_enable(db, _q, b):
     return {"changed": n}
 
 
+def applications(db, _q, _b):
+    return {"applications": store.list_applications(db)}
+
+
+def applications_file(db, q, _b):
+    app_id, name = q.get("id", [""])[0], q.get("name", [""])[0]
+    if not (app_id.isascii() and app_id.isdigit() and len(app_id) < 12) or name not in documents.FILES:
+        raise ValueError("unknown file")
+    path = store.DATA / "applications" / str(int(app_id)) / documents.FILES[name]
+    if not path.is_file():
+        raise ValueError("this file has not been written yet")
+    return {"name": path.name, "pdf": base64.b64encode(path.read_bytes()).decode()}
+
+
+def applications_make(db, _q, b):
+    keys = b.get("keys")
+    if not isinstance(keys, list) or len(keys) > 50 or not all(isinstance(k, str) for k in keys):
+        raise ValueError("keys must be a list of at most 50 texts")
+    n = store.queue_applications(db, keys)
+    if n:
+        start("documents.py", "--queued")
+    return {"queued": n}
+
+
+def applications_decide(db, _q, b):
+    if type(b.get("id")) is not int:
+        raise ValueError("id must be a number")
+    return {"changed": store.decide_application(db, b["id"], b.get("decision"))}
+
+
 ROUTES = {("GET", "/status"): status, ("GET", "/jobs"): jobs, ("POST", "/jobs/status"): jobs_status, ("GET", "/feeds"): feeds,
-          ("POST", "/feeds/add"): feeds_add, ("POST", "/feeds/enable"): feeds_enable, ("POST", "/run"): lambda *_: start_run()}
+          ("POST", "/feeds/add"): feeds_add, ("POST", "/feeds/enable"): feeds_enable, ("POST", "/run"): lambda *_: start_run(),
+          ("GET", "/applications"): applications, ("GET", "/applications/file"): applications_file,
+          ("POST", "/applications/make"): applications_make, ("POST", "/applications/decide"): applications_decide}
 
 
 def make_server(host, port, token, connect=store.connect):

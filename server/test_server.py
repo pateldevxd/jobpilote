@@ -10,6 +10,7 @@ from pathlib import Path
 os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-test-")
 import api  # noqa: E402
 import collect  # noqa: E402
+import documents as D  # noqa: E402
 import feeds as F  # noqa: E402
 import jobfilter as J  # noqa: E402
 import store  # noqa: E402
@@ -162,6 +163,73 @@ class Api(unittest.TestCase):
     def test_token_file_is_private(self):
         self.assertEqual(api.load_token(), api.load_token())
         self.assertEqual(Path(store.DATA / "token").stat().st_mode & 0o777, 0o600)
+
+
+PROFILE = {
+    "name": "Ada Test", "phone": "+49 1", "email": "a@example.de", "linkedin": "linkedin.com/in/x", "city": "Ulm", "place": {"de": "Ulm", "en": "Ulm, Germany"},
+    "available": {k: {"de": f"frei {k}", "en": f"free {k}"} for k in ("werkstudent", "other")}, "study": {k: {"de": "S.", "en": "S."} for k in ("werkstudent", "other")},
+    "closing": {"de": "Ende.", "en": "End."}, "languages": {"de": ["Sprachen", "Deutsch"], "en": ["Languages", "German"]},
+    "education": {"de": [["BSc", "2024", "TH", "Ulm"]], "en": [["BSc", "2024", "TH", "Ulm"]]}, "job": {"de": ["Firma", "2024", "Praktikum", "Ulm"], "en": ["Co", "2024", "Intern", "Ulm"]},
+    "projects": {"p": {"de": ["2026", "Eigenes"], "en": ["2026", "Own"]}}, "known": {"Python": r"\bpython\b", "SQL": r"\bsql\b"},
+    "focus": {name: {"match": rx, **{lang: {"headline": name, "profile": "P", "skills": [["A", "Excel"], ["B", "Python, SQL"]], "projects": [["p", "Titel", "SQL", ["**x:** 5 %"]]],
+                                             "work": ["w"], "opener": "O.", "letter": [["H.", "T."]]} for lang in ("de", "en")}} for name, rx in (("data", "daten|data"), ("ai", r"\bki\b"))}}
+
+
+class Documents(unittest.TestCase):
+    def ad(self, title, text, **k):
+        return {"title": title, "description": text, "company": "A & B_GmbH", "location": "50667 Köln, Deutschland", "type": "werkstudent", **k}
+
+    def test_choices(self):
+        ad = self.ad("Werkstudent KI (m/w/d)", "Wir suchen dich für das Team mit Python und SQL und Daten")
+        self.assertEqual((D.language(ad), D.choose_focus(PROFILE, ad), D.shared_tools(PROFILE, ad)), ("de", "ai", ["Python", "SQL"]))
+        self.assertEqual(D.language(self.ad("Working Student Data", "You will work with the team and our data")), "en")
+        self.assertEqual(D.clean_title("Werkstudent IT (w/m/div.) – Data"), "Werkstudent IT – Data")
+        self.assertEqual([D.clean_title(t) for t in ("Working Student (m/f/d)", "Werkstudent:in X (m/w/x)", "Praktikum (AI, Content)")], ["Working Student", "Werkstudent:in X", "Praktikum (AI, Content)"])
+        self.assertEqual([D.company({"company": c}) for c in ("BoschGroup", "sixt", "acemate.ai", "SAP SE")], ["Bosch Group", "Sixt", "acemate.ai", "SAP SE"])
+        self.assertEqual(D.order_skills([["Weitere", "SQL, Git"], ["A", "x"], ["B", "SQL"]], ["SQL", "Git"]), [["B", "SQL"], ["A", "x"], ["Weitere", "SQL, Git"]])
+        self.assertEqual([D.city(x) for x in ("50667 Köln, NRW", "Berlin Office", "", "Lohr am Main, de")], ["Köln", "Berlin", "", "Lohr am Main"])
+
+    def test_job_text_cannot_run_latex(self):
+        out = D.letter_tex(PROFILE, self.ad(r"Data \input{/etc/passwd} $x$ 🚀 50 %", ""), "de", "data")
+        self.assertNotIn(r"\input", out)
+        self.assertIn(r"\textbackslash{}input\{/etc/passwd\} \$x\$", out)
+        self.assertIn(r"A \& B\_GmbH", out)
+        self.assertNotIn("🚀", out)
+
+    def test_only_true_tools_and_right_availability(self):
+        ad = self.ad("Werkstudent Daten", "Python, SQL, Kafka")
+        letter = D.letter_tex(PROFILE, ad, "de", "data")
+        self.assertIn("Python und SQL", letter)
+        self.assertNotIn("Kafka", letter)
+        cv = D.cv_tex(PROFILE, ad, "de", "data")
+        self.assertLess(cv.index("B & Python"), cv.index("A & Excel"))
+        self.assertIn("frei werkstudent", cv)
+        self.assertIn("frei other", D.cv_tex(PROFILE, {**ad, "type": "internship"}, "de", "data"))
+
+    def test_queue_and_decisions(self):
+        db = store.connect(":memory:")
+        store.add_feeds(db, [F.make_feed("greenhouse", "x")])
+        collect.run(db, lambda u: json.dumps(GH), NOW)
+        self.assertEqual((D.auto_queue(db, NOW), D.auto_queue(db, NOW)), (1, 0))
+        app = store.list_applications(db)[0]
+        self.assertEqual(store.decide_application(db, app["id"], "sent"), 0)  # not written, not approved
+        (store.DATA / "profile.json").write_text(json.dumps(PROFILE))
+        self.assertEqual(D.work(db, lambda *a: ("en", "data", "")), 1)
+        self.assertEqual(store.decide_application(db, app["id"], "sent"), 0)  # must be approved first
+        self.assertEqual((store.decide_application(db, app["id"], "approved"), store.queue_applications(db, [app["job_key"]])), (1, 0))
+        self.assertEqual(store.decide_application(db, app["id"], "sent"), 1)
+        self.assertEqual(store.list_jobs(db)[0]["status"], "applied")
+        self.assertEqual(store.decide_application(db, app["id"], "skipped"), 0)
+
+    def test_failure_is_kept(self):
+        db = store.connect(":memory:")
+        store.add_feeds(db, [F.make_feed("greenhouse", "x")])
+        collect.run(db, lambda u: json.dumps(GH), NOW)
+        D.auto_queue(db, NOW)
+        (store.DATA / "profile.json").write_text(json.dumps(PROFILE))
+        self.assertEqual(D.work(db, lambda *a: 1 / 0), 0)
+        a = store.list_applications(db)[0]
+        self.assertEqual((a["status"], a["note"].split(":")[0]), ("failed", "ZeroDivisionError"))
 
 
 if __name__ == "__main__":
