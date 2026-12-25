@@ -60,6 +60,8 @@ def rate(j):
     """-> {type, category, score, verdict: 'match'|'unclear'|'reject', reasons}"""
     title, where = j["title"], place(j["location"], j.get("remote"))
     kind = job_type(title, j.get("tags", ""))
+    if not kind or where == "no":  # most ads: skip the slow search through their text
+        return {"type": kind, "category": "other", "score": 0, "reasons": [], "verdict": "reject"}
     cat, found_in, hits = category(title, j.get("description", ""))
     score, reasons = 0, []
     if kind:
@@ -77,7 +79,7 @@ def rate(j):
     elif where == "maybe":
         score += 10
         reasons.append("place unclear")
-    if not kind or where == "no" or (SENIOR.search(title) and kind != "werkstudent"):
+    if SENIOR.search(title) and kind != "werkstudent":
         score = min(score, REJECT)
     return {"type": kind, "category": cat, "score": score, "reasons": reasons,
             "verdict": "match" if score >= MATCH else "reject" if score <= REJECT else "unclear"}
