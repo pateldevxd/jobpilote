@@ -52,7 +52,7 @@ const captcha = puzzle || ((frames.length || boxes.length) && !tokens.some((e) =
 const fields = [...document.querySelectorAll('input:not([type=hidden]),select,textarea,[role=radio]:not(input)')].filter((e) => (seen(e) || (e.type === 'file' && e.parentElement && seen(e.parentElement))) && !e.closest('footer') && !/captcha|turnstile/.test(e.name));
 const buttons = [...document.querySelectorAll('button,input[type=submit]')].filter((e) => seen(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && !e.closest('footer'));
 const text = (e) => (e.value || e.textContent).replace(/\\s+/g, ' ').trim();
-const send = buttons.find((e) => /^(send|submit|absenden|abschicken|apply|bewerben|jetzt bewerben)( (now|application|my application|your application))?$|^bewerbung (jetzt )?(ab)?(senden|schicken|einreichen)$|^(jetzt )?absenden$|^(bestätigen|confirm) (&|und|and) (bewerben|apply)$/i.test(text(e)));
+const send = buttons.find((e) => /^(send|submit|senden|absenden|abschicken|apply|bewerben|jetzt bewerben)( (now|application|my application|your application))?$|^bewerbung (jetzt )?(ab)?(senden|schicken|einreichen)$|^(jetzt )?absenden$|^(bestätigen|confirm) (&|und|and) (bewerben|apply)$/i.test(text(e)));
 const next = buttons.find((e) => /^(weiter|continue|next|next step|nächster schritt)$/i.test(text(e)));
 const review = /\\/apply\\/review$/.test(location.pathname); // JOIN: everything on one page, without fields
 const b = fields.length || review ? send || next : null;
