@@ -513,4 +513,6 @@ test('automatic sending: waits for answers and the CAPTCHA, presses once, needs 
   assert.equal(decide(run, s, look, 30000).do, 'stop');
   assert.equal(decide(run, { ...s, count: 0, thanks: true }, look, 31000).do, 'sent');
   assert.equal(decide({ hadForm: true, pressed: {} }, { ...s, count: 0, thanks: true }, look, 0).do, 'stop');
+  const page = { hadForm: true, pressed: { '/a|n': 1 }, last: '', since: 0 };
+  assert.equal(decide(page, { ...s, button: 'next' }, look, 20000).do, 'yours');
 });

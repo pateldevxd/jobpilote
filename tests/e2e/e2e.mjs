@@ -82,7 +82,7 @@ const site = http.createServer((req, res) => {
   if (u.pathname === '/autoform') { // the token field stays empty until the test plays your part
     res.setHeader('Content-Type', 'text/html');
     return res.end(`<html lang="en"><body><h1>Job</h1><button type="button" onclick="this.remove(); f.hidden = false">Apply now</button><form id="f" hidden onsubmit="event.preventDefault(); window.sent = (window.sent || 0) + 1; fetch('/autosent'); f.remove(); document.body.append('Thank you for your application')">
-      <label>First name *<input name="n" required></label><label>Last name *<input name="ln" required></label><label>Email *<input type="email" name="email" required></label>
+      <label>First name *<input name="n" required></label><label>Last name *<input name="ln" required></label><fieldset><legend>Do you like tea in the morning? *</legend><label><input type="radio" name="tea" value="1" required> Green tea</label><label id="black"><input type="radio" name="tea" value="2"> Black tea</label></fieldset><label>Email *<input type="email" name="email" required></label>
       <label><input type="checkbox" id="ok" required> I agree to the privacy policy *</label><label><input type="checkbox" id="news"> Newsletter</label>
       <div class="cf-turnstile" style="width:300px;height:65px"><input type="hidden" name="cf-turnstile-response"></div><button>Send application</button></form></body></html>`);
   }
@@ -540,6 +540,11 @@ async function main() {
     let auto;
     await waitFor(async () => { const t = (await cdp.send('Target.getTargets')).targetInfos.find((x) => x.url.endsWith('/autoform')); if (!t) return false; auto = (await cdp.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId; return true; }, 10000, 'form to send');
     const bar = () => evalIn(`document.getElementById('dorkpilot-bar')?.textContent || ''`, auto);
+    await waitFor(async () => (await bar()).includes('tea in the morning'), 25000, 'open question');
+    const at = await evalIn(`(() => { const r = black.getBoundingClientRect(); return [r.x + r.width - 8, r.y + r.height / 2]; })()`, auto);
+    for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 }, auto);
+    await waitFor(async () => (await cmd('server', { path: '/me' })).extra.some((x) => x.question.includes('tea') && x.answer === 'Black tea'), 8000, 'remembered option');
+    check('An option you choose is asked for first, then remembered', () => {});
     await waitFor(async () => (await bar()).includes('solve the CAPTCHA'), 25000, 'waiting for the CAPTCHA').catch(async (e) => { console.log('   bar:', await bar(), await evalIn("(document.getElementById('dorkpilot-fill')||{}).innerText + '|' + document.body.innerText + '|' + f.email.value", auto), JSON.stringify((await db('logs')).slice(-4))); throw e; });
     await sleep(7000);
     const before = await evalIn(`({ sent: window.sent || 0, email: f.email.value, ok: ok.checked, news: news.checked, token: document.querySelector('[name=cf-turnstile-response]').value })`, auto);

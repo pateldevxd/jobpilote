@@ -228,6 +228,7 @@
       <p class="muted small">Your job server writes a CV and cover letter for new good Werkstudent matches and for every job you save. Read both, then approve. Nothing is sent by itself: after approving, <b>Open and fill</b> opens the form and fills in your information, CV and letter. Check it, tick the consent boxes, press send and mark it as sent. If <b>press send for me</b> is on in My information, you only solve the CAPTCHA: the required privacy box, sending and marking happen by themselves while this page stays open. If a form stays empty, click the DorkPilot icon on it (or press Alt+Shift+F).</p>
       <div class="row wrap">
         <select id="aqStatus"><option value="">Open ones</option><option value="ready">To check</option><option value="approved">Approved</option><option value="sent">Sent</option><option value="skipped">Skipped</option><option value="failed">Failed</option></select>
+        <button id="btnAqAll" class="primary">Fill and send all</button>
         <span id="aqCount" class="muted small"></span>
       </div>
       <table class="tbl"><thead><tr><th>Job</th><th>Documents</th><th>Written for</th><th>State</th><th></th></tr></thead><tbody id="aqRows"></tbody></table>

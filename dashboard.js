@@ -778,6 +778,26 @@ async function startForm(a, ok) {
 
 // ---------- sending an accepted application by itself ----------
 
+// "Fill and send all": your fields first (data, AI, software), forms that need your own words last. Each one once.
+const allTried = new Set();
+let allOn = false;
+const ORDER = ['data', 'ai', 'software', 'automation', 'testing'];
+const nextOne = () => njApps.filter((a) => a.status === 'approved' && a.lang && a.open && !allTried.has(a.id))
+  .sort((a, b) => /^Needs your answer/.test(a.note) - /^Needs your answer/.test(b.note) || ORDER.indexOf(a.focus) - ORDER.indexOf(b.focus))[0];
+async function startNext() {
+  const a = allOn && nextOne();
+  if (!a) { if (allOn) toast('All accepted applications have been worked through.'); allOn = false; return; }
+  allTried.add(a.id);
+  await startForm(a, true);
+}
+$('btnAqAll').onclick = async () => {
+  if (!(await chrome.permissions.request({ origins: FORM_ORIGINS }).catch(() => false))) return toast('Chrome needs your permission for the form sites.');
+  if ((await server('/me')).values.auto_send !== 'yes') return toast('First turn on "press send for me" in My information.');
+  if (autoRuns.size) return toast('One application is still open. Finish or stop it first.');
+  allTried.clear(); allOn = true;
+  await startNext();
+};
+
 const autoRuns = new Map(); // tab -> its application, while this page is open
 const inTab = async (tabId, func, ...args) => (await chrome.scripting.executeScript({ target: { tabId }, func, args }))[0].result;
 
@@ -812,17 +832,18 @@ async function autoStep(tabId) {
       if (!(await inTab(tabId, pressButton, s.text))) delete run.pressed[s.fields];
     }
     if (d.do === 'sent' || d.do === 'stop') autoRuns.delete(tabId);
-    if (d.do === 'sent') { await server('/applications/decide', { id: run.app.id, decision: 'sent' }); toast(`Sent: ${run.app.company}`); await renderNewJobs(true); }
+    if (d.do === 'sent') { await server('/applications/decide', { id: run.app.id, decision: 'sent' }); toast(`Sent: ${run.app.company}`); await renderNewJobs(true); if (allOn) setTimeout(() => startNext().catch((e) => toast(e.message)), 4000); }
+    if (d.do === 'stop') allOn = false;
   } catch { /* between two pages, or a site without access: the next tick tries again */ }
   run.busy = false;
 }
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (sender.tab && msg && msg.cmd === 'autoTick') autoStep(sender.tab.id);
-  if (sender.tab && msg && msg.cmd === 'autoStop') autoRuns.delete(sender.tab.id);
+  if (sender.tab && msg && msg.cmd === 'autoStop') { autoRuns.delete(sender.tab.id); allOn = false; }
   return false;
 });
 setInterval(() => { for (const tabId of autoRuns.keys()) autoStep(tabId); }, 1000); // starts on every new page; its bar then keeps the pace
-chrome.tabs.onRemoved.addListener((tabId) => autoRuns.delete(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => { if (autoRuns.delete(tabId)) allOn = false; });
 
 // dashboard.html#fill=18 starts this accepted application at once. Websites cannot open this page.
 async function startFromAddress() {

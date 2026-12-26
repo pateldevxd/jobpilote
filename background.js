@@ -1188,6 +1188,17 @@ async function fillPlan({ fields, lang }, sender) {
   return { plan };
 }
 
+// You chose an option by hand: kept as your answer to this question, unless your information already says the same.
+async function fillLearn({ field, answer, lang }, sender) {
+  if ((await fillTabs())[sender.tab.id] === undefined || !mayFill(sender.url) || !field || !Array.isArray(field.options) || !field.options.includes(answer)) return;
+  const question = String(field.label).slice(0, 300);
+  const me = await serverCall({ path: '/me' });
+  const known = planFill([field], me, { lang: /^de/i.test(lang || '') ? 'de' : 'en' })[0];
+  if (known && field.options[known.option] === answer) return;
+  const extra = [...me.extra.filter((x) => x.question !== question), { question, answer }];
+  if (extra.length <= 100) await serverCall({ method: 'POST', path: '/me', body: { values: me.values, extra } });
+}
+
 // The icon or shortcut on a page: also gives access to that page for this visit.
 async function fillHere(tab, evenIfUnknown) {
   const known = (await fillTabs())[tab.id] !== undefined;
@@ -1289,7 +1300,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan']);
+const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn']);
 const HANDLERS = {
   start: () => serial(cmdStart),
   next: () => serial(cmdNext),
@@ -1312,6 +1323,7 @@ const HANDLERS = {
   server: (m) => serverCall(m),
   fillOpen: (m) => fillOpen(m),
   fillPlan: (m, sender) => fillPlan(m, sender),
+  fillLearn: (m, sender) => serial(() => fillLearn(m, sender)),
   proxyConnect: () => connectProxy(),
   proxyDisconnect: () => disconnectProxy(),
   ping: async () => ({ pong: true }),
