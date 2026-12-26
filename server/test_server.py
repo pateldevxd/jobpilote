@@ -345,6 +345,7 @@ class Documents(unittest.TestCase):
         self.assertLess(cv.index(r"\textbf{B:} Python"), cv.index(r"\textbf{A:} Excel"))
         for bad in (r"\fa", "tabular", "includegraphics"):  # application software must be able to read it
             self.assertNotIn(bad, cv)
+        self.assertEqual(D.clean_title("Praktikant*in Data (m/w/d) (all genders)"), "Praktikant/in Data")
         self.assertEqual(D.dates("Nov. 2026 – heute"), "11/2026 – heute")
         self.assertEqual(D.dates("April 2024 – März 2025"), "04/2024 – 03/2025")
         self.assertIn("frei werkstudent", cv)

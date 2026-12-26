@@ -1,0 +1,53 @@
+site:krones.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:zf.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:infineon.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:siemens.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:bmwgroup.jobs ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:rohde-schwarz.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:fraunhofer.de ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:msg.group ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:schaeffler.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:zeiss.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:trumpf.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:sap.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:careers.allianz.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:munichre.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:dlr.de ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software")
+site:myworkdayjobs.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:myworkdayjobs.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:softgarden.io ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:softgarden.io ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:onlyfy.jobs ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:onlyfy.jobs ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:rexx-systems.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:rexx-systems.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:dvinci-hr.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:dvinci-hr.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:concludis.de ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:concludis.de ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:umantis.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:umantis.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:teamtailor.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:teamtailor.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:workable.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science")
+site:workable.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:jobs.personio.de ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten")
+site:jobs.ashbyhq.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten")
+site:recruitee.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten")
+site:jobs.lever.co ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten")
+site:job-boards.greenhouse.io ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten")
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer")
+site:jobs.personio.de ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("Computer Vision" OR "Bildverarbeitung" OR "Deep Learning")
+("Werkstudent" OR "Working Student") ("Computer Vision" OR "Bildverarbeitung" OR "Deep Learning") ("jetzt bewerben" OR "apply now") Bayern
+("Werkstudent" OR "Working Student") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten") ("jetzt bewerben" OR "apply now") Deutschland
+("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") ("jetzt bewerben" OR "apply now") remote Deutschland
+("Werkstudent" OR "Working Student") ("Datenqualität" OR "Reporting") "Power BI" ("jetzt bewerben" OR "apply now") Deutschland
+("Werkstudent" OR "Working Student") ("Airflow" OR "BigQuery" OR "ETL") ("jetzt bewerben" OR "apply now") Deutschland
+("Werkstudent" OR "Working Student") "Regensburg" ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") ("jetzt bewerben" OR "apply now")
+("Werkstudent" OR "Working Student") "Passau" ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") ("jetzt bewerben" OR "apply now")
+("Werkstudent" OR "Working Student") ("Deggendorf" OR "Straubing" OR "Landshut") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") ("jetzt bewerben" OR "apply now")
+("Werkstudent" OR "Working Student") ("FastAPI" OR "PyTorch") ("jetzt bewerben" OR "apply now") Deutschland
+("Werkstudent" OR "Working Student") ("Python" OR "Java" OR "Softwareentwicklung" OR "Backend") ("jetzt bewerben" OR "apply now") München
+site:softgarden.io ("Werkstudent" OR "Working Student") ("Python" OR "Java" OR "Softwareentwicklung" OR "Backend")
+site:myworkdayjobs.com ("Werkstudent" OR "Working Student") ("Python" OR "Java" OR "Softwareentwicklung" OR "Backend") Germany
+("Werkstudent" OR "Working Student") ("Cloud" OR "DevOps" OR "Docker") "Python" ("jetzt bewerben" OR "apply now") Deutschland

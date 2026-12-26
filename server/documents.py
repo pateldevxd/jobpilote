@@ -81,6 +81,8 @@ def order_skills(skills, tools):
 
 def clean_title(title):
     title = re.sub(r"\s*[(\[][^()\[\]]{0,12}\b[mwfdx]\s*[/|,*][^()\[\]]{0,12}[)\]]", "", title, flags=re.I)
+    title = re.sub(r"\s*\((all genders|alle geschlechter)\)", "", title, flags=re.I)
+    title = re.sub(r"(?<=[a-zäöüß])\*(?=in)", "/", title)  # "Praktikant*in": the star looks like a mistake
     return re.sub(r"\s+", " ", title).strip(" -–|")
 
 

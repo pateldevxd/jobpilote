@@ -1,0 +1,53 @@
+site:krones.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:zf.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:infineon.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:siemens.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:bmwgroup.jobs ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:rohde-schwarz.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:fraunhofer.de ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:msg.group ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:schaeffler.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:zeiss.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:trumpf.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:sap.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:careers.allianz.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:munichre.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:dlr.de ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") after:2026-12-05
+site:myworkdayjobs.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:myworkdayjobs.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:softgarden.io ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:softgarden.io ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:onlyfy.jobs ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:onlyfy.jobs ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:rexx-systems.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:rexx-systems.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:dvinci-hr.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:dvinci-hr.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:concludis.de ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:concludis.de ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:umantis.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:umantis.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:teamtailor.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:teamtailor.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:workable.com ("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") after:2026-12-05
+site:workable.com ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:jobs.personio.de ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten") after:2026-12-05
+site:jobs.ashbyhq.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten") after:2026-12-05
+site:recruitee.com ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten") after:2026-12-05
+site:jobs.lever.co ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten") after:2026-12-05
+site:job-boards.greenhouse.io ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten") after:2026-12-05
+site:jobs.personio.de ("Werkstudent" OR "Working Student") ("Data Analyst" OR "Datenanalyse" OR "Power BI" OR "Data Engineer") after:2026-12-05
+site:jobs.personio.de ("Werkstudent" OR "Praktikum" OR "Working Student" OR "Internship") ("Computer Vision" OR "Bildverarbeitung" OR "Deep Learning") after:2026-12-05
+("Werkstudent" OR "Working Student") ("Computer Vision" OR "Bildverarbeitung" OR "Deep Learning") ("jetzt bewerben" OR "apply now") Bayern after:2026-12-05
+("Werkstudent" OR "Working Student") ("LLM" OR "GenAI" OR "AI Agents" OR "KI-Agenten") ("jetzt bewerben" OR "apply now") Deutschland after:2026-12-05
+("Werkstudent" OR "Working Student") ("Machine Learning" OR "Künstliche Intelligenz" OR "KI" OR "Data Science") ("jetzt bewerben" OR "apply now") remote Deutschland after:2026-12-05
+("Werkstudent" OR "Working Student") ("Datenqualität" OR "Reporting") "Power BI" ("jetzt bewerben" OR "apply now") Deutschland after:2026-12-05
+("Werkstudent" OR "Working Student") ("Airflow" OR "BigQuery" OR "ETL") ("jetzt bewerben" OR "apply now") Deutschland after:2026-12-05
+("Werkstudent" OR "Working Student") "Regensburg" ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") ("jetzt bewerben" OR "apply now") after:2026-12-05
+("Werkstudent" OR "Working Student") "Passau" ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") ("jetzt bewerben" OR "apply now") after:2026-12-05
+("Werkstudent" OR "Working Student") ("Deggendorf" OR "Straubing" OR "Landshut") ("KI" OR "AI" OR "Daten" OR "Data" OR "Software") ("jetzt bewerben" OR "apply now") after:2026-12-05
+("Werkstudent" OR "Working Student") ("FastAPI" OR "PyTorch") ("jetzt bewerben" OR "apply now") Deutschland after:2026-12-05
+("Werkstudent" OR "Working Student") ("Python" OR "Java" OR "Softwareentwicklung" OR "Backend") ("jetzt bewerben" OR "apply now") München after:2026-12-05
+site:softgarden.io ("Werkstudent" OR "Working Student") ("Python" OR "Java" OR "Softwareentwicklung" OR "Backend") after:2026-12-05
+site:myworkdayjobs.com ("Werkstudent" OR "Working Student") ("Python" OR "Java" OR "Softwareentwicklung" OR "Backend") Germany after:2026-12-05
+("Werkstudent" OR "Working Student") ("Cloud" OR "DevOps" OR "Docker") "Python" ("jetzt bewerben" OR "apply now") Deutschland after:2026-12-05
