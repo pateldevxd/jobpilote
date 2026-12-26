@@ -114,6 +114,14 @@ const draw = () => { docs.innerHTML = ''; for (const [k, l] of Object.entries(li
   d.querySelector('input').onchange = (e) => { const n = [...e.target.files].map((x) => x.name); setTimeout(() => { l.push(...n); draw(); }, 300); }; docs.append(d); } };
 draw();</script></body></html>`);
   }
+  if (u.pathname === '/calendar') { // one question per page, a calendar that is always open, starting two months back
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(`<!doctype html><html lang="de"><meta charset="utf-8"><body><h1>Werkstudent</h1><main><h2>Wann wäre Ihr frühestmögliches Startdatum?</h2><div id="c" style="width:700px"></div></main><div id="nav"></div><script>
+const M = 'Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' '); const t = new Date(); let y = t.getFullYear(); let m = t.getMonth() - 2; if (m < 0) { m += 12; y--; } window.picked = [];
+const draw = (sel) => { c.innerHTML = '<div><button aria-label="Zurück">‹</button><select>' + M.map((x, i) => '<option' + (i === m ? ' selected' : '') + '>' + x + '</option>').join('') + '</select><select>' + [y - 1, y, y + 1].map((x) => '<option' + (x === y ? ' selected' : '') + '>' + x + '</option>').join('') + '</select><button aria-label="Weiter">›</button></div><table role="grid"></table>'; const b = c.querySelectorAll('button'); b[0].onclick = () => { if (--m < 0) { m = 11; y--; } draw(); }; b[1].onclick = () => { if (++m > 11) { m = 0; y++; } draw(); };
+  const g = c.querySelector('table'); let row; const off = (new Date(y, m, 1).getDay() + 6) % 7; for (let i = 0; i < 42; i++) { if (i % 7 === 0) row = g.insertRow(); const d = new Date(y, m, 1 - off + i); const td = row.insertCell(); const x = document.createElement('button'); x.textContent = d.getDate(); td.append(x); if (sel === +d) td.setAttribute('aria-selected', 'true'); x.onclick = () => { window.picked.push([d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-')); draw(+d); nav.innerHTML = '<button>Weiter</button>'; }; } };
+draw();</script></body></html>`);
+  }
   if (u.pathname === '/blocks') { // Experience and Education behind "Add", a calendar and search lists built from components; ?old: an entry is there
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><style>body{margin:0 60px;font:14px sans-serif}h2{font-size:24px;display:inline-block;width:500px;margin:14px 0}div{line-height:1.4}</style><body><script>
@@ -597,6 +605,16 @@ async function main() {
         const got = [await files(), (await evalIn(`(${stepPage})(false)`, tab)).button, await evalIn(`(${pressButton})('Weiter')`, tab), await evalIn('window.went', tab)];
         check('Form of components: CV under its late heading, the Next button is found and pressed', () => assert.deepEqual(got, [['', 'Resume.pdf'], 'next', true, 1]));
       }
+    }
+    {
+      await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/calendar` });
+      let tab;
+      await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/calendar')); if (!x) return false; tab = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'calendar tab');
+      await waitFor(async () => (await evalIn('window.picked', tab)).length, 12000, 'day chosen').catch(async (e) => { console.log('   calendar:', await evalIn("(document.getElementById('dorkpilot-fill') || {}).innerText", tab)); throw e; });
+      await sleep(1500);
+      const d = new Date(); while ([0, 6].includes(d.getDay()) || ['1-1', '5-1', '10-3', '12-25', '12-26'].includes(`${d.getMonth() + 1}-${d.getDate()}`)) d.setDate(d.getDate() + 1);
+      const got = [await evalIn('window.picked', tab), await evalIn("document.getElementById('dorkpilot-fill').innerText.includes('Still yours')", tab)];
+      check('Form with an open calendar: the next working day is chosen once', () => assert.deepEqual(got, [[[d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-')], false]));
     }
     for (const q of ['', '?old', '?half']) {
       await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/blocks${q}` });

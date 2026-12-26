@@ -449,6 +449,10 @@ test('application forms: options, dates, files and own answers', async () => {
   const permits = ['Ich habe eine uneingeschränkte Arbeitserlaubnis', 'Ich habe eine befristete Arbeitserlaubnis', 'Ich habe eine arbeitgebergebundene Arbeitserlaubnis', 'Ich benötige eine Arbeitserlaubnis'];
   assert.equal(pickOption('permit_kind', 'I have a visa or residence permit', permits), 1);
   assert.equal(pickOption('permit', 'yes', ['Ja', 'Nein']), 0);
+  const start = (now, values = {}) => planFill([{ i: 0, kind: 'calendar', label: 'Wann wäre Ihr frühestmögliches Startdatum?' }], { values }, { now: new Date(now).getTime(), lang: 'de' });
+  assert.deepEqual(start('2026-12-26T14:00'), [{ i: 0, value: '2026-12-28' }]);
+  assert.deepEqual(start('2026-12-26T14:00', { start: '2027-02-01' }), [{ i: 0, value: '2027-02-01' }]);
+  assert.deepEqual(planFill([{ i: 0, kind: 'calendar', label: 'When can we call you?' }], { values: {} }), []);
   const lio = [{ i: 0, kind: 'radio', label: 'What is your current work authorization status for Germany?*', options: ["I'm a citizen of the EU/EEA or Switzerland", 'I hold a German residence permit that allows me to work (e.g. EU Blue Card, settlement permit, post-study job seeker permit)', "I'm currently enrolled at a university in Germany (student residence permit)", "I'm not authorized to work in Germany and would need visa sponsorship"] }, { i: 1, kind: 'text', label: 'Please specify your residence permit type and its expiry date.*' }];
   const status = (values) => planFill(lio, { values: { permit_kind: 'I have a visa or residence permit', ...values } });
   assert.deepEqual(status({ permit_note: 'Student residence permit' }), [{ i: 0, option: 2 }]);
