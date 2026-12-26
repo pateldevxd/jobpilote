@@ -496,3 +496,21 @@ test('application forms: questions found on 28 real forms', async () => {
   for (const [label, want] of Object.entries(keys)) assert.equal(keyFor({ label, kind: 'text', name: '' }), want, label);
   assert.equal(keyFor({ label: 'Number', kind: 'tel', name: '' }), 'phone');
 });
+
+test('automatic sending: waits for answers and the CAPTCHA, presses once, needs a confirmation', async () => {
+  const { decide } = await import('../../lib/autosend.js');
+  const run = { hadForm: false, pressed: {}, last: '', since: 0 };
+  const s = { count: 3, fields: '/a|n', need: [], captcha: '', button: 'send', text: 'Send', thanks: false, refused: false };
+  const look = { open: 0, filled: true, box: '', turnstile: false };
+  assert.equal(decide(run, { ...s, count: 0 }, look, 0).do, 'wait');
+  assert.equal(decide(run, s, { ...look, open: 1 }, 1000).do, 'yours');
+  assert.equal(decide(run, { ...s, captcha: 'todo' }, look, 2000).do, 'yours');
+  assert.equal(decide(run, s, { ...look, turnstile: true }, 3000).do, 'yours');
+  assert.equal(decide(run, s, look, 4000).do, 'wait');
+  assert.equal(decide(run, s, look, 9100).do, 'press');
+  run.pressed[s.fields] = 9100;
+  assert.equal(decide(run, s, look, 15000).do, 'wait');
+  assert.equal(decide(run, s, look, 30000).do, 'stop');
+  assert.equal(decide(run, { ...s, count: 0, thanks: true }, look, 31000).do, 'sent');
+  assert.equal(decide({ hadForm: true, pressed: {} }, { ...s, count: 0, thanks: true }, look, 0).do, 'stop');
+});

@@ -15,7 +15,7 @@ if [ ! -x ~/jobpilot/bin/tectonic ]; then # writes the PDFs
   tar -xzf "$tmp/$name" -C ~/jobpilot/bin tectonic
   rm -r "$tmp"
 fi
-cp ./*.py ../lib/fill.js companies.json review.html icon.png ~/jobpilot/
+cp ./*.py ../lib/fill.js ../lib/step.js companies.json review.html icon.png ~/jobpilot/
 [ "${1:-}" != files ] || exit 0
 cp jobpilot.service jobpilot.timer jobpilot-api.service "$units/"
 printf '[Service]\nExecStart=\nExecStart=/usr/bin/python3 -u %%h/jobpilot/api.py\nEnvironment=JOBPILOT_HOST=127.0.0.1\n' > "$units/jobpilot-api.service.d/here.conf"

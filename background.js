@@ -1163,7 +1163,7 @@ async function fillOpen({ id, url }) {
   const tab = await chrome.tabs.create({ url: 'about:blank' }); // known before its page can finish loading
   await setFillTab(tab.id, id);
   await chrome.tabs.update(tab.id, { url });
-  return {};
+  return { tabId: tab.id };
 }
 
 // Without access to a site this fails, until you click the DorkPilot icon there.

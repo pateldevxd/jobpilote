@@ -79,6 +79,13 @@ const site = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(`<!doctype html><html lang="de"><head><title>Test</title></head><body>${pages[u.pathname]}</body></html>`);
   }
+  if (u.pathname === '/autoform') { // the token field stays empty until the test plays your part
+    res.setHeader('Content-Type', 'text/html');
+    return res.end(`<html lang="en"><body><h1>Job</h1><button type="button" onclick="this.remove(); f.hidden = false">Apply now</button><form id="f" hidden onsubmit="event.preventDefault(); window.sent = (window.sent || 0) + 1; fetch('/autosent'); f.remove(); document.body.append('Thank you for your application')">
+      <label>First name *<input name="n" required></label><label>Last name *<input name="ln" required></label><label>Email *<input type="email" name="email" required></label>
+      <label><input type="checkbox" id="ok" required> I agree to the privacy policy *</label><label><input type="checkbox" id="news"> Newsletter</label>
+      <div class="cf-turnstile" style="width:300px;height:65px"><input type="hidden" name="cf-turnstile-response"></div><button>Send application</button></form></body></html>`);
+  }
   if (u.pathname === '/form') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(`<!doctype html><html lang="de"><head><title>Form</title></head><body><form id="f" onsubmit="window.sent=1;return false">
@@ -525,6 +532,22 @@ async function main() {
     await aqClick('Mark as sent');
     await waitFor(async () => (await aq()).includes('Nothing here yet'), 10000, 'sent application');
     check('Application: PDF loads, approve comes before "sent"', () => { assert.ok(aqBefore.includes('to check') && !aqBefore.includes('Mark as sent')); assert.ok(aqApproved.includes('Open apply page')); assert.ok(atob(pdf.pdf).startsWith('%PDF')); });
+    // Sending by itself: only after you solved the CAPTCHA, once, and then marked as sent.
+    await cmd('server', { path: '/applications/decide', method: 'POST', body: { id: 1, decision: 'unsent' } });
+    const me = await cmd('server', { path: '/me' });
+    await cmd('server', { path: '/me', method: 'POST', body: { values: { ...me.values, auto_send: 'yes' }, extra: me.extra } });
+    await evalIn(`window.__dp.startForm({ id: 1, company: 'Example', apply_url: 'http://127.0.0.1:${P1}/autoform' }, true)`);
+    let auto;
+    await waitFor(async () => { const t = (await cdp.send('Target.getTargets')).targetInfos.find((x) => x.url.endsWith('/autoform')); if (!t) return false; auto = (await cdp.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId; return true; }, 10000, 'form to send');
+    const bar = () => evalIn(`document.getElementById('dorkpilot-bar')?.textContent || ''`, auto);
+    await waitFor(async () => (await bar()).includes('solve the CAPTCHA'), 25000, 'waiting for the CAPTCHA').catch(async (e) => { console.log('   bar:', await bar(), await evalIn("(document.getElementById('dorkpilot-fill')||{}).innerText + '|' + document.body.innerText + '|' + f.email.value", auto), JSON.stringify((await db('logs')).slice(-4))); throw e; });
+    await sleep(7000);
+    const before = await evalIn(`({ sent: window.sent || 0, email: f.email.value, ok: ok.checked, news: news.checked, token: document.querySelector('[name=cf-turnstile-response]').value })`, auto);
+    check('Automatic sending: filled in, privacy box ticked, then waits for your CAPTCHA', () => assert.deepEqual(before, { sent: 0, email: 'ada@example.de', ok: true, news: false, token: '' }));
+    await evalIn(`document.querySelector('[name=cf-turnstile-response]').value = 'x'`, auto);
+    await waitFor(async () => (await cmd('server', { path: '/applications' })).applications.find((a) => a.id === 1).status === 'sent', 20000, 'sent by itself').catch(async (e) => { console.log('   bar:', await bar()); throw e; });
+    const times = await evalIn('window.sent', auto);
+    check('Automatic sending: sent once after the CAPTCHA and marked as sent', () => assert.equal(times, 1));
     const leak = JSON.stringify([await db('logs'), await evalIn('window.__dp.buildDiagnostics()'), await evalIn("window.__dp.exportData('report', 'json')")]);
     check('Server token is in no log, diagnostics or report', () => assert.ok(!leak.includes(T) && !leak.includes('Darum.') && !leak.includes('Weg 5')));
     if (process.env.E2E_SHOT) {

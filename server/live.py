@@ -26,40 +26,8 @@ BRIDGE = """(() => { if (window.top !== window) return; let n = 0; const wait = 
 window.chrome = { runtime: { sendMessage: (m) => new Promise((r) => { wait[++n] = r; jobpilotAsk(JSON.stringify({ n, m })); }) } };
 globalThis.jobpilotAnswer = (i, r) => { if (wait[i]) wait[i](r); delete wait[i]; };
 const go = () => (%s)(true); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })()"""
-# The form is often behind an "Apply" button or tab. Never a submit button.
-OPEN_FORM = """(() => { const seen = (e) => e.getClientRects().length > 0;
-if ([...document.querySelectorAll('input[type=file],input[type=email]')].some((e) => (seen(e) || seen(e.parentElement)) && !e.closest('footer'))) return '';
-const e = [...document.querySelectorAll('a,button,[role=tab]')].find((e) => /^(application|bewerbung|jetzt bewerben|apply( now| for this job)?|bewerben|auf diese stelle bewerben|i.m interested|ich bin interessiert)$/i.test(e.textContent.trim()) && seen(e) && !(e.form && e.type === 'submit'));
-if (!e) return ''; e.removeAttribute('target'); for (const n of ['mousedown', 'mouseup']) e.dispatchEvent(new MouseEvent(n, { bubbles: true })); e.click(); return e.textContent.trim(); })()"""
 CAPTCHA = """[...document.querySelectorAll('iframe,script[src],.cf-turnstile,.h-captcha,.g-recaptcha')].some((e) => /recaptcha|[hg]-?captcha|turnstile|challenges\\.cloudflare/.test((e.src || '') + ' ' + e.className))"""
 
-# What the page needs next. Ticks required privacy boxes when TICK is true; other declarations are yours to make.
-STEP = """((TICK) => { const seen = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 3 && r.height > 3 && s.visibility !== 'hidden' && s.display !== 'none'; };
-const label = (e) => ([...(e.labels || [])].map((l) => l.textContent).join(' ') || e.getAttribute('aria-label') || (e.parentElement || e).textContent).replace(/\\s+/g, ' ').trim();
-const need = [];
-for (const e of document.querySelectorAll('input[type=checkbox]')) {
-  const t = label(e); if (e.checked || e.disabled || !(e.required || e.getAttribute('aria-required') === 'true' || /[*✱]/.test(t)) || !(seen(e) || [...(e.labels || [])].some(seen) || (e.required && e.tabIndex >= 0 && !e.closest('[aria-hidden=true]') && t && seen(e.parentElement)))) continue; // the last: a drawn box over a tiny real one
-  const privacy = /datenschutz|privacy|data protection|personal data|personenbezogen|gdpr|dsgvo/i.test(t) && !/newsletter|talent|marketing|future|künftig|other (jobs|positions|roles)|weitere stellen/i.test(t.replace(/(all )?data (that|which) (will be|is|are) provided in the future/i, '')); // data you send them later, not later jobs
-  if (TICK && privacy) e.click(); if (!e.checked) need.push(t.slice(0, 60)); }
-// The page's own rules, as a second check besides the filler's.
-for (const e of document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]),select,textarea')) if (e.willValidate && !e.checkValidity() && (seen(e) || [...(e.labels || [])].some(seen)) && !e.closest('footer')) need.push(label(e).replace(/[*✱]/g, '').trim().slice(0, 60));
-const big = (e) => { const r = e.getBoundingClientRect(); return seen(e) && r.width > 60 && r.height > 30 && r.bottom > 0 && r.right > 0 && !e.closest('.grecaptcha-badge') && getComputedStyle(e).opacity !== '0'; };
-const frames = [...document.querySelectorAll('iframe')].filter((e) => /recaptcha|hcaptcha|challenges\\.cloudflare|captcha-delivery\\.com/.test(e.src) && big(e));
-const puzzle = frames.some((e) => /bframe|frame=challenge/.test(e.src));
-const boxes = [...document.querySelectorAll('.g-recaptcha,.h-captcha,.cf-turnstile')].filter(big);
-const tokens = [...document.querySelectorAll('[name=g-recaptcha-response],[name=h-captcha-response],[name=cf-turnstile-response]')];
-const captcha = puzzle || ((frames.length || boxes.length) && !tokens.some((e) => e.value)) ? 'todo' : '';
-const fields = [...document.querySelectorAll('input:not([type=hidden]),select,textarea,[role=radio]:not(input)')].filter((e) => (seen(e) || (e.type === 'file' && e.parentElement && seen(e.parentElement))) && !e.closest('footer') && !/captcha|turnstile/.test(e.name));
-const buttons = [...document.querySelectorAll('button,input[type=submit]')].filter((e) => seen(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && !e.closest('footer'));
-const text = (e) => (e.value || e.textContent).replace(/\\s+/g, ' ').trim();
-const send = buttons.find((e) => /^(send|submit|senden|absenden|abschicken|apply|bewerben|jetzt bewerben)( (now|application|my application|your application))?$|^bewerbung (jetzt )?(ab)?(senden|schicken|einreichen)$|^(jetzt )?absenden$|^(bestätigen|confirm) (&|und|and) (bewerben|apply)$/i.test(text(e)));
-const next = buttons.find((e) => /^(weiter|continue|next|next step|nächster schritt)$/i.test(text(e)));
-const review = /\\/apply\\/review$/.test(location.pathname); // JOIN: everything on one page, without fields
-const b = fields.length || review ? send || next : null;
-const refused = /(blockiert die Sicherheitsprüfung|(blocks|blocking) the security (check|verification))/i.test(document.body ? document.body.innerText : '');
-return { need, captcha, refused, solved: tokens.some((e) => !!e.value), fields: location.pathname + '|' + fields.map((e) => e.name || e.id || '').join(','), count: fields.length || +review, button: b ? (b === send ? 'send' : 'next') : '',
-  thanks: /thank you|thanks for (applying|your)|vielen dank|danke für|application (was |has been )?(submitted|received|sent)|bewerbung (wurde |ist )?(erfolgreich |bei uns )*(gesendet|versendet|eingegangen|übermittelt|abgeschickt)/i.test(document.body ? document.body.innerText : ''),
-  text: b ? text(b) : '' }; })"""
 # Middle of the button, or null when something lies over it.
 SPOT = """((want) => { const e = [...document.querySelectorAll('button,input[type=submit]')].find((x) => (x.value || x.textContent).replace(/\\s+/g, ' ').trim() === want && !x.disabled && x.getClientRects().length && !x.closest('footer'));
 if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); return top && (e === top || e.contains(top)) ? [x, y] : null; })"""
@@ -96,11 +64,6 @@ REFUSED = "This website does not accept the browser on the job server. Please se
 CLOUDFLARE = "https://challenges.cloudflare.com/"
 COUNTDOWN = 5
 PUZZLE_LIFE = 110  # seconds; a CAPTCHA closes by itself after about 2 minutes, solved or not
-# Cookie banners lie over forms. Only the refusing button is pressed.
-COOKIES = """(() => { const e = [...document.querySelectorAll('button,a[role=button],[role=button]')].find((e) => /^(deny|deny all|decline|decline all|reject|reject all|reject all cookies|refuse|only necessary|necessary only|essential only|only essential( cookies)?|use necessary cookies only|ablehnen|alle ablehnen|alles ablehnen|nur (notwendige|erforderliche|essenzielle|essentielle)( cookies)?( akzeptieren| erlauben)?)$/i.test(e.textContent.trim()) && e.getClientRects().length);
-if (!e) return false; e.click(); return true; })()"""
-
-
 class Chrome:
     """Chrome's DevTools protocol over a pipe."""
 
@@ -189,10 +152,16 @@ class Chrome:
             shutil.rmtree(self.folder, ignore_errors=True)
 
 
-def fill_js():
+def shared(name):
+    """A file the extension uses too."""
     here = Path(__file__).resolve().parent
-    path = here / "fill.js"
-    return (path if path.exists() else here.parent / "lib" / "fill.js").read_text(encoding="utf-8").replace("export ", "")
+    path = here / name
+    return (path if path.exists() else here.parent / "lib" / name).read_text(encoding="utf-8").replace("export ", "")
+
+
+# stepPage, openForm and refuseCookies, each as one expression
+STEP, OPEN_FORM, COOKIES = (f"({f})" for f in re.findall(r"^const \w+ = (.*?);$(?=\n\n|\n?\Z)", shared("step.js"), re.M | re.S))
+OPEN_FORM, COOKIES = OPEN_FORM + "()", COOKIES + "()"
 
 
 class Live:
@@ -223,7 +192,7 @@ class Live:
     def open(self):
         try:
             send = self.chrome.send
-            js = fill_js()
+            js = shared("fill.js")
             self.brain = self.tab()  # decides what goes where, away from the site
             self.ev(js + "\n;globalThis.plan = planFill; globalThis.known = isFormHost; globalThis.may = mayFill; 1", self.brain)
             page_code = self.ev("String(fillPage)", self.brain)

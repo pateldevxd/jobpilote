@@ -13,6 +13,8 @@ import { careerSearchQuery, sourceType, isDirectApply, excludePortals, SOURCE_LA
 import { APPLY_TYPES } from './lib/apply.js';
 import { cleanDomain, validateProxyConfig, parseProxyList } from './lib/pac.js';
 import { FORM_ORIGINS } from './lib/fill.js';
+import { stepPage, openForm, refuseCookies } from './lib/step.js';
+import { lookPage, showBar, pressButton, decide as decideStep } from './lib/autosend.js';
 import { isHttpUrl } from './lib/url.js';
 import { log, setSecrets } from './lib/log.js';
 import { redact } from './lib/redact.js';
@@ -81,6 +83,7 @@ function show(page) {
   document.querySelectorAll('.page').forEach((p) => p.classList.toggle('hidden', p.id !== 'page-' + page));
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.page === page));
   render(true);
+startFromAddress().catch((e) => toast(e.message));
 }
 $('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-page]'); if (a) show(a.dataset.page); });
 
@@ -214,6 +217,7 @@ async function commitImport(parsed = pendingImport) {
   $('fileInput').value = '';
   toast(`${added} dorks added to the queue.`);
   render(true);
+startFromAddress().catch((e) => toast(e.message));
   return { added, importId };
 }
 
@@ -256,6 +260,7 @@ async function setDorkStatus(id, status, error = null) {
   await db.put('dorks', d);
   await log('info', `Dork #${id} set to ${status} by you.`);
   render(true);
+startFromAddress().catch((e) => toast(e.message));
 }
 
 $('dorkStatusFilter').onchange = () => { dorkPage = 0; renderQueue(); };
@@ -266,6 +271,7 @@ $('btnReleaseHeld').onclick = async () => {
   await log('info', `${held.length} held dorks released.`);
   toast(`${held.length} held dorks released.`);
   render(true);
+startFromAddress().catch((e) => toast(e.message));
 };
 $('btnClearQueue').onclick = async () => {
   if (!confirm('Delete all dorks and their search history? Results are kept.')) return;
@@ -274,6 +280,7 @@ $('btnClearQueue').onclick = async () => {
   await chrome.storage.local.set({ session: {} });
   await log('info', 'Queue cleared by you.');
   render(true);
+startFromAddress().catch((e) => toast(e.message));
 };
 
 // ---------- results ----------
@@ -754,11 +761,66 @@ const makeApplication = (keys) => njDo(() => server('/applications/make', { keys
 const decide = (a, decision) => njDo(() => server('/applications/decide', { id: a.id, decision }));
 
 // Opens the form in a new tab; the background fills it in. Asks once for access to the usual form systems.
-function openAndFill(a) {
-  chrome.permissions.request({ origins: FORM_ORIGINS }).catch(() => false).then(async (ok) => {
-    const r = await send('fillOpen', { id: a.id, url: a.send_url || a.apply_url || a.url });
-    if (r && r.error) toast(r.error); else if (!ok) toast('No access to the form sites: click the DorkPilot icon on the form to fill it in.');
-  });
+async function openAndFill(a) {
+  const ok = await chrome.permissions.request({ origins: FORM_ORIGINS }).catch(() => false);
+  await startForm(a, ok);
+}
+
+async function startForm(a, ok) {
+  const r = await send('fillOpen', { id: a.id, url: a.send_url || a.apply_url || a.url });
+  if (r && r.error) return toast(r.error);
+  if (!ok) return toast('No access to the form sites: click the DorkPilot icon on the form to fill it in.');
+  const { values } = await server('/me');
+  if (values.auto_send !== 'yes') return;
+  const tabId = (r && r.tabId) || (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id;
+  autoRuns.set(tabId, { app: a, hadForm: false, pressed: {}, last: '', since: Date.now(), opened: 0, busy: false });
+}
+
+// ---------- sending an accepted application by itself ----------
+
+const autoRuns = new Map(); // tab -> its application, while this page is open
+const inTab = async (tabId, func, ...args) => (await chrome.scripting.executeScript({ target: { tabId }, func, args }))[0].result;
+
+async function autoStep(tabId) {
+  const run = autoRuns.get(tabId);
+  if (!run || run.busy) return;
+  run.busy = true;
+  try {
+    await inTab(tabId, refuseCookies);
+    const s = await inTab(tabId, stepPage, true);
+    const now = Date.now();
+    if (!s.count && !run.hadForm && run.opened < 3 && now - run.since > 3000 * (run.opened + 1)) { run.opened++; await inTab(tabId, openForm); }
+    const d = decideStep(run, s, await inTab(tabId, lookPage), now);
+    await inTab(tabId, showBar, d.text, d.do === 'yours' || d.do === 'stop');
+    if (d.do === 'press') {
+      run.pressed[s.fields] = now; // never twice on the same page
+      if (!(await inTab(tabId, pressButton, s.text))) delete run.pressed[s.fields];
+    }
+    if (d.do === 'sent' || d.do === 'stop') autoRuns.delete(tabId);
+    if (d.do === 'sent') { await server('/applications/decide', { id: run.app.id, decision: 'sent' }); toast(`Sent: ${run.app.company}`); await renderNewJobs(true); }
+  } catch { /* between two pages, or a site without access: the next tick tries again */ }
+  run.busy = false;
+}
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (sender.tab && msg && msg.cmd === 'autoTick') autoStep(sender.tab.id);
+  if (sender.tab && msg && msg.cmd === 'autoStop') autoRuns.delete(sender.tab.id);
+  return false;
+});
+setInterval(() => { for (const tabId of autoRuns.keys()) autoStep(tabId); }, 1000); // starts on every new page; its bar then keeps the pace
+chrome.tabs.onRemoved.addListener((tabId) => autoRuns.delete(tabId));
+
+// dashboard.html#fill=18 starts this accepted application at once. Websites cannot open this page.
+async function startFromAddress() {
+  const id = Number((/^#fill=(\d{1,11})$/.exec(location.hash) || [])[1]);
+  if (!id) return;
+  history.replaceState(null, '', location.pathname); // not again when the page is reloaded
+  show('newjobs');
+  const a = (await server('/applications')).applications.find((x) => x.id === id && x.status === 'approved');
+  if (!a) return toast('This application is not waiting to be sent.');
+  if (await chrome.permissions.contains({ origins: FORM_ORIGINS })) return startForm(a, true);
+  const b = h('button', { class: 'primary', onclick: () => { $('banner').classList.add('hidden'); openAndFill(a); } }, 'Start');
+  setChildren($('banner'), `${a.company}: ${a.title}. Chrome asks once for access to the form sites. `, b);
+  $('banner').classList.remove('hidden');
 }
 
 // ---------- my information ----------
@@ -1130,6 +1192,7 @@ $('btnClearResults').onclick = async () => {
   await db.clear('results'); await db.clear('domains'); await db.clear('companies'); await db.clear('applies');
   await log('info', 'All results deleted by you.');
   render(true);
+startFromAddress().catch((e) => toast(e.message));
 };
 $('btnResetAll').onclick = async () => {
   if (!confirm('Delete everything: queue, results, history, logs and settings (including proxy credentials)? This cannot be undone.')) return;
@@ -1139,6 +1202,7 @@ $('btnResetAll').onclick = async () => {
   await send('settingsChanged');
   toast('Everything deleted.');
   render(true);
+startFromAddress().catch((e) => toast(e.message));
 };
 
 // ---------- refresh loop ----------
@@ -1189,7 +1253,8 @@ if (new URLSearchParams(location.search).has('scheduled')) {
 }
 
 // Hooks for the automated end-to-end test.
-window.__dp = { previewImport, commitImport, exportData, render, send, show, queueCareerSearches, exportCompanies, clearCompanies, exportApply, saveManualApply, recheckApply, clearApply, newJobsToApply, exportNewJobs, buildDiagnostics, db };
+window.__dp = { startForm, previewImport, commitImport, exportData, render, send, show, queueCareerSearches, exportCompanies, clearCompanies, exportApply, saveManualApply, recheckApply, clearApply, newJobsToApply, exportNewJobs, buildDiagnostics, db };
 
 getSettings().then((s) => setSecrets(secretsOf(s))).catch(() => {});
 render(true);
+startFromAddress().catch((e) => toast(e.message));
