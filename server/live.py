@@ -43,18 +43,7 @@ if (/accountchooser/.test(location.pathname)) return mine ? go(mine, 'account') 
 const next = all('button').find((e) => /^(continue|weiter|fortfahren)$/i.test(T(e)));
 if (next && /oauth|consent/.test(location.pathname) && /email address|e-mail-adresse/i.test(text) && !/drive|calendar|kalender|contacts|kontakte|delete|löschen|manage|verwalten|send email|read, compose/i.test(text)) return go(next, 'agree');
 return { what: 'other' }; })"""
-# JOIN keeps the files of your last application. They are taken out, then the ones for this job go in.
-JOIN_FILE = """(async (file) => { const wait = (n) => new Promise((r) => setTimeout(r, n));
-if (!/^(join\\.com|127\\.0\\.0\\.1)$/.test(location.hostname) || !location.pathname.endsWith('/apply/' + file.step)) return '';
-const input = () => document.querySelector('input[type=file]');
-if (!input()) { const m = document.querySelector('button[id^="menu:"][id$=":trigger"]'); if (!m) return 'wait'; m.click(); await wait(1200);
-  const x = document.querySelector('[role=menuitem][id$="remove-file"]'); if (!x) return 'stuck'; x.click();
-  for (let n = 0; n < 20 && !input(); n++) await wait(300); if (!input()) return 'stuck'; }
-const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(file.pdf), (c) => c.charCodeAt(0))], file.name, { type: 'application/pdf' }));
-const i = input(); i.files = d.files; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }));
-for (let n = 0; n < 28 && input(); n++) await wait(300); return input() ? 'stuck' : 'done'; })"""
 JOIN_STEPS = {"cv": "cv", "coverLetter": "letter"}
-JOIN_NEXT = """(() => { const b = [...document.querySelectorAll('button')].find((e) => /^(weiter|continue|next)$/i.test(e.textContent.trim()) && !e.disabled); if (!b) return false; b.click(); return true; })()"""
 # A message that lies over the button ("could not send, try again"): only its own close button is pressed.
 MESSAGE = """((want) => { const e = [...document.querySelectorAll('button,input[type=submit]')].find((x) => (x.value || x.textContent).replace(/\\s+/g, ' ').trim() === want && x.getClientRects().length); if (!e) return '';
 const r = e.getBoundingClientRect(); let t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (!t || e.contains(t)) return '';
@@ -159,9 +148,10 @@ def shared(name):
     return (path if path.exists() else here.parent / "lib" / name).read_text(encoding="utf-8").replace("export ", "")
 
 
-# stepPage, openForm and refuseCookies, each as one expression
-STEP, OPEN_FORM, COOKIES = (f"({f})" for f in re.findall(r"^const \w+ = (.*?);$(?=\n\n|\n?\Z)", shared("step.js"), re.M | re.S))
+# The functions of step.js in their order there, each as one expression
+STEP, OPEN_FORM, COOKIES, JOIN_FILE, JOIN_NEXT = (f"({f})" for f in re.findall(r"^const \w+ = (.*?);$(?=\n\n|\n?\Z)", shared("step.js"), re.M | re.S))
 OPEN_FORM, COOKIES = OPEN_FORM + "()", COOKIES + "()"
+JOIN_NEXT += "()"
 
 
 class Live:

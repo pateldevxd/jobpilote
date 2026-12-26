@@ -13,7 +13,7 @@ import { careerSearchQuery, sourceType, isDirectApply, excludePortals, SOURCE_LA
 import { APPLY_TYPES } from './lib/apply.js';
 import { cleanDomain, validateProxyConfig, parseProxyList } from './lib/pac.js';
 import { FORM_ORIGINS } from './lib/fill.js';
-import { stepPage, openForm, refuseCookies } from './lib/step.js';
+import { stepPage, openForm, refuseCookies, joinFile, joinNext } from './lib/step.js';
 import { lookPage, showBar, pressButton, decide as decideStep } from './lib/autosend.js';
 import { isHttpUrl } from './lib/url.js';
 import { log, setSecrets } from './lib/log.js';
@@ -781,12 +781,27 @@ async function startForm(a, ok) {
 const autoRuns = new Map(); // tab -> its application, while this page is open
 const inTab = async (tabId, func, ...args) => (await chrome.scripting.executeScript({ target: { tabId }, func, args }))[0].result;
 
+// JOIN's own pages for the CV and the letter. -> true while one of them is worked on
+async function joinStep(tabId, run) {
+  const step = await inTab(tabId, () => (location.hostname === 'join.com' && (/\/apply\/(cv|coverLetter)$/.exec(location.pathname) || [])[1]) || '');
+  run.join = run.join || {};
+  if (!step || run.join[step] || !run.app.lang) return false;
+  await inTab(tabId, showBar, step === 'cv' ? 'Putting in the CV for this job ...' : 'Putting in the cover letter ...', false);
+  const name = step === 'cv' ? 'cv' : 'letter';
+  const { pdf } = await server(`/applications/file?id=${run.app.id}&name=${name}`);
+  const r = await inTab(tabId, joinFile, { step, name: decodeURIComponent(run.app[name + '_url'].split('/').pop()), pdf });
+  if (r === 'done') { run.join[step] = true; run.since = Date.now(); await new Promise((ok) => setTimeout(ok, 1000)); await inTab(tabId, joinNext); }
+  if (r === 'stuck') await inTab(tabId, showBar, 'Your turn: please choose the file for this page yourself, then continue.', true);
+  return !!r;
+}
+
 async function autoStep(tabId) {
   const run = autoRuns.get(tabId);
   if (!run || run.busy) return;
   run.busy = true;
   try {
     await inTab(tabId, refuseCookies);
+    if (await joinStep(tabId, run)) { run.busy = false; return; }
     const s = await inTab(tabId, stepPage, true);
     const now = Date.now();
     if (!s.count && !run.hadForm && run.opened < 3 && now - run.since > 3000 * (run.opened + 1)) { run.opened++; await inTab(tabId, openForm); }
