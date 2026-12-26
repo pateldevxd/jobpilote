@@ -562,6 +562,11 @@ async function main() {
         check('Form of components: a CV box that is not recognised is left to you, never passed over', () => {});
       } else {
         await waitFor(async () => (await files())[1], 12000, 'CV in the component').catch(async (e) => { console.log('   parts:', JSON.stringify(await files()), await evalIn(`document.getElementById('dorkpilot-fill')?.innerText`, tab)); throw e; });
+        await evalIn(`(() => { const p = Object.assign(document.createElement('input'), { type: 'password', name: 'pw', value: 'never-this' }); document.body.append(p); [...document.querySelectorAll('#dorkpilot-fill button')].find((b) => b.textContent === 'Learn from this page').click(); })()`, tab);
+        await waitFor(async () => (await evalIn(`document.getElementById('dorkpilot-fill').innerText`, tab)).includes('Saved on this computer'), 8000, 'learned page');
+        const data = fs.readdirSync(os.tmpdir()).filter((d) => d.startsWith('jobpilot-e2e-')).map((d) => path.join(os.tmpdir(), d, 'learned')).filter((d) => fs.existsSync(d)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+        const kept = fs.readFileSync(path.join(data, fs.readdirSync(data)[0]), 'utf8');
+        check('Learn from this page: the form as filled in is kept, inside components too, without passwords', () => { assert.ok(kept.includes('Resume.pdf')); assert.ok(!kept.includes('never-this')); });
         const got = [await files(), (await evalIn(`(${stepPage})(false)`, tab)).button, await evalIn(`(${pressButton})('Weiter')`, tab), await evalIn('window.went', tab)];
         check('Form of components: CV under its late heading, the Next button is found and pressed', () => assert.deepEqual(got, [['', 'Resume.pdf'], 'next', true, 1]));
       }

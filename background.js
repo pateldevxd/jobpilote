@@ -1300,7 +1300,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn']);
+const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn', 'pageLearn']);
 const HANDLERS = {
   start: () => serial(cmdStart),
   next: () => serial(cmdNext),
@@ -1324,6 +1324,7 @@ const HANDLERS = {
   fillOpen: (m) => fillOpen(m),
   fillPlan: (m, sender) => fillPlan(m, sender),
   fillLearn: (m, sender) => serial(() => fillLearn(m, sender)),
+  pageLearn: async (m, sender) => { if (!mayFill(sender.url) || !m.page || !Array.isArray(m.page.items)) throw new Error('This page cannot be read.'); return serverCall({ method: 'POST', path: '/learn', body: m.page }); },
   proxyConnect: () => connectProxy(),
   proxyDisconnect: () => disconnectProxy(),
   ping: async () => ({ pong: true }),

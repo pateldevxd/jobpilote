@@ -16,6 +16,7 @@ Every request except the first two lines needs "Authorization: Bearer <token>". 
   POST /applications/decide {id, decision}    approved | skipped | sent | ready
   GET  /me                          your details for application forms, with the list of fields
   POST /me {values, extra}          save them
+  POST /learn {host, path, lang, items}    keep how you filled in a form, as a private file on this computer
   POST /live/start {id, width, height}    open and fill in the form of an accepted application in the browser here
   GET  /live, /live/shot            its state, a picture of it (JPEG)
   POST /live/do {do: tap | start | move | end | text | key, ...}, /live/stop
@@ -218,7 +219,18 @@ def me_save(db, _q, b):
     return answers.describe()
 
 
-ROUTES = {("GET", "/me"): lambda *_: answers.describe(), ("POST", "/me"): me_save,
+def learn(_db, _q, b):
+    if not isinstance(b.get("items"), list) or not re.fullmatch(r"[a-z0-9.-]{1,100}", str(b.get("host") or "")):
+        raise ValueError("not a form")
+    folder = store.DATA / "learned"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    path = folder / (b["host"].replace("..", ".").strip(".") + time.strftime("-%Y%m%d-%H%M%S") + ".json")
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        json.dump({k: b.get(k) for k in ("host", "path", "lang", "items")}, f, ensure_ascii=False, indent=1)
+    return {"ok": True}
+
+
+ROUTES = {("POST", "/learn"): learn, ("GET", "/me"): lambda *_: answers.describe(), ("POST", "/me"): me_save,
           ("POST", "/live/start"): live_start, ("GET", "/live"): live_state, ("POST", "/live/do"): live_do, ("POST", "/live/stop"): live_stop,
           ("GET", "/status"): status, ("GET", "/jobs"): jobs, ("POST", "/jobs/status"): jobs_status, ("GET", "/feeds"): feeds,
           ("POST", "/feeds/add"): feeds_add, ("POST", "/feeds/enable"): feeds_enable, ("POST", "/run"): lambda *_: start_run(),

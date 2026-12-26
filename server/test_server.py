@@ -164,6 +164,12 @@ class Api(unittest.TestCase):
         f = {x["id"]: x["enabled"] for x in self.call("GET", "/feeds")[1]["feeds"]}
         self.assertEqual(f, {"greenhouse:x": 1, "personio:acme": 0})
 
+    def test_learned_form_is_private(self):
+        self.assertEqual(self.call("POST", "/learn", {"host": "../x", "items": []})[0], 400)
+        self.assertEqual(self.call("POST", "/learn", {"host": "jobs.example.com", "items": [{"field": "input", "value": "Ada"}], "x": 1})[0], 200)
+        (f,) = (store.DATA / "learned").glob("jobs.example.com-*.json")
+        self.assertEqual((f.stat().st_mode & 0o777, sorted(json.loads(f.read_text()))), (0o600, ["host", "items", "lang", "path"]))
+
     def test_token_file_is_private(self):
         self.assertEqual(api.load_token(), api.load_token())
         self.assertEqual(Path(store.DATA / "token").stat().st_mode & 0o777, 0o600)
