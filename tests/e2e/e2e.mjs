@@ -5,6 +5,8 @@
 //   node tests/e2e/e2e.mjs            (headless)
 //   set E2E_HEADED=1 to watch it
 
+import { stepPage } from '../../lib/step.js';
+import { pressButton } from '../../lib/autosend.js';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -103,6 +105,16 @@ const site = http.createServer((req, res) => {
 host.attachShadow({mode:'open'}).innerHTML='<label for="s">Nachname</label><input id="s">';
 let seen=[];n.addEventListener('input',()=>{seen.push(n.value);window.seen=seen;});
 window.next=()=>{step2.innerHTML='<label for="z">PLZ</label><input id="z"><label for="st">Straße</label><input id="st">';};</script></body></html>`);
+  }
+  if (u.pathname === '/parts') { // built from components: heading, upload text and button text come through slots, the heading late
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(`<!doctype html><html lang="de"><meta charset="utf-8"><body><script>
+const part = (name, html) => customElements.define(name, class extends HTMLElement { connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = html; } });
+part('x-title', '<div><slot></slot></div>'); part('x-button', '<button type="button"><slot></slot></button>');
+part('x-drop', '<div style="border:1px dashed;height:80px;width:600px"><label>10MB Größenbeschränkung</label><x-link><slot></slot></x-link><span style="display:none"><input type="file" accept=".pdf,application/pdf"></span></div>');
+</script><x-title>Einfach Bewerben</x-title><x-drop id="quick">Eine Datei auswählen</x-drop>
+<label for="v">Vorname*</label><input id="v" required><hr><div><div id="late"></div></div><div><x-drop id="cv">Eine Datei auswählen</x-drop></div>
+<x-button id="go">Weiter</x-button><script>go.onclick = () => { window.went = (window.went || 0) + 1; }; if (location.search !== '?none') setTimeout(() => { late.innerHTML = '<x-title>Lebenslauf</x-title>'; }, 1500);</script><p>Bitte laden Sie Ihren Lebenslauf hoch.</p></body></html>`);
   }
   if (u.pathname === '/limited') { limitedCalls++; res.writeHead(429, { 'retry-after': '1' }); return res.end('slow down'); }
   if (u.pathname === '/file.pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4'); }
@@ -525,6 +537,20 @@ async function main() {
     check('Form: the right option of a search dropdown is chosen', () => assert.equal(got.chosen, 'Nein / No'));
     check('Form: CV into an upload box whose heading stands outside of it; a message only when one was written', () => assert.deepEqual([got.drop, got.msg], [1, '']));
     check('Form: your own text, hidden trap, closed tab, newsletter, consent box, CAPTCHA and send button left alone', () => assert.deepEqual([got.email, got.trap, got.ok, got.captcha, got.sent, got.news, got.late, got.cv2], ['own@example.de', '', false, '', 0, '', '', 0]));
+    for (const q of ['', '?none']) {
+      await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/parts${q}` });
+      let tab;
+      await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/parts' + q)); if (!x) return false; tab = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'parts tab');
+      const files = () => evalIn(`['quick', 'cv'].map((x) => [...document.getElementById(x).shadowRoot.querySelector('input').files].map((y) => y.name).join())`, tab);
+      if (q) {
+        await waitFor(async () => (await evalIn(`document.getElementById('dorkpilot-fill')?.innerText || ''`, tab)).includes('please add it'), 10000, 'missing CV named');
+        check('Form of components: a CV box that is not recognised is left to you, never passed over', () => {});
+      } else {
+        await waitFor(async () => (await files())[1], 12000, 'CV in the component').catch(async (e) => { console.log('   parts:', JSON.stringify(await files()), await evalIn(`document.getElementById('dorkpilot-fill')?.innerText`, tab)); throw e; });
+        const got = [await files(), (await evalIn(`(${stepPage})(false)`, tab)).button, await evalIn(`(${pressButton})('Weiter')`, tab), await evalIn('window.went', tab)];
+        check('Form of components: CV under its late heading, the Next button is found and pressed', () => assert.deepEqual(got, [['', 'Resume.pdf'], 'next', true, 1]));
+      }
+    }
     await evalIn('panel.hidden = false', form);
     await waitFor(async () => { const r = await read(); return r.late === 'Ulm' && r.cv2 === 1; }, 10000, 'opened tab');
     await evalIn('window.next()', form);
