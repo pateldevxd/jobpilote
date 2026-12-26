@@ -115,7 +115,8 @@ HEAD = r"""\documentclass[%(size)s,a4paper]{article}
 \newenvironment{points}{\begin{itemize}[leftmargin=13pt,labelsep=6pt,itemsep=1pt,topsep=1pt,parsep=0pt]}{\end{itemize}\vspace{4pt}}
 \begin{document}
 %(photo)s\full{\LARGE\textbf{%(name)s}}\vspace{4pt}
-\full{\href{mailto:%(email)s}{%(email)s} · %(phone)s · \href{https://%(linkedin)s}{%(linkedin)s} · %(place)s}\vspace{5pt}
+\full{\href{mailto:%(email)s}{%(email)s} · %(phone)s · %(place)s}\vspace{1pt}
+\full{%(links)s}\vspace{5pt}
 """
 PHOTO = r"\hfill\smash{\raisebox{-2.2cm}{\includegraphics[width=2.4cm]{photo.png}}}\par\vspace{-\baselineskip}"
 MONTHS = {m: i % 12 + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec jan feb mär apr mai jun jul aug sep okt nov dez".split())}
@@ -123,7 +124,7 @@ MONTHS = {m: i % 12 + 1 for i, m in enumerate("jan feb mar apr may jun jul aug s
 
 def header(p, lang, title, size, margins, photo, side="0pt"):
     return HEAD % {"size": size, "margins": margins, "babel": "ngerman" if lang == "de" else "british", "title": tex(title), "name": tex(p["name"]), "side": side,
-                   "place": tex(p["place"][lang]), "phone": tex(p["phone"]), "email": tex(p["email"]), "linkedin": tex(p["linkedin"]), "photo": PHOTO if photo else ""}
+                   "place": tex(p["place"][lang]), "phone": tex(p["phone"]), "email": tex(p["email"]), "links": " · ".join(f"\\href{{https://{tex(x)}}}{{{tex(x)}}}" for x in [p["linkedin"], *p.get("links", [])]), "photo": PHOTO if photo else ""}
 
 
 def dates(text):
