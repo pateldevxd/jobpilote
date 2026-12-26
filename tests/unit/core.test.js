@@ -449,6 +449,12 @@ test('application forms: options, dates, files and own answers', async () => {
   const permits = ['Ich habe eine uneingeschränkte Arbeitserlaubnis', 'Ich habe eine befristete Arbeitserlaubnis', 'Ich habe eine arbeitgebergebundene Arbeitserlaubnis', 'Ich benötige eine Arbeitserlaubnis'];
   assert.equal(pickOption('permit_kind', 'I have a visa or residence permit', permits), 1);
   assert.equal(pickOption('permit', 'yes', ['Ja', 'Nein']), 0);
+  assert.equal(pickOption('german', 'B2', ['Grundkenntnisse', 'Gut', 'Sehr gut', 'Muttersprache']), 1);
+  assert.equal(pickOption('english', 'fluent', ['Grundkenntnisse (A1-A2)', 'Gut (B1-B2)', 'Verhandlungssicher (C1-C2)', 'Muttersprache']), 2);
+  const tools = (label, options) => (planFill([{ i: 0, kind: 'select', many: true, label, options }], { values: {}, skills: [['Python', 'python'], ['Linux', 'linux'], ['Git', '\\bgit\\b']] })[0] || {}).options;
+  assert.deepEqual(tools('Welche IT-Kenntnisse und Tools bringst du bereits mit? (Mehrfachauswahl möglich) *', ['Windows', 'Linux (Administration)', 'Python / Skripting', 'Git / Jenkins', 'Git', 'Keine']), [1, 2, 4]);
+  assert.equal(tools('Wie würdest du deine Deutschkenntnisse einschätzen?', ['Python']), undefined);
+  assert.deepEqual(planFill([{ i: 0, kind: 'radio', label: 'Bist du in der Lage, regelmäßig vor Ort im Labor in Hildesheim zu arbeiten (auch an festen Blocktagen)? *', options: ['Ja', 'Nein'] }], { values: { office: 'yes' } }), [{ i: 0, option: 0 }]);
   const start = (now, values = {}) => planFill([{ i: 0, kind: 'calendar', label: 'Wann wäre Ihr frühestmögliches Startdatum?' }], { values }, { now: new Date(now).getTime(), lang: 'de' });
   assert.deepEqual(start('2026-12-26T14:00'), [{ i: 0, value: '2026-12-28' }]);
   assert.deepEqual(start('2026-12-26T14:00', { start: '2027-02-01' }), [{ i: 0, value: '2027-02-01' }]);

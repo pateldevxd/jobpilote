@@ -114,6 +114,25 @@ const draw = () => { docs.innerHTML = ''; for (const [k, l] of Object.entries(li
   d.querySelector('input').onchange = (e) => { const n = [...e.target.files].map((x) => x.name); setTimeout(() => { l.push(...n); draw(); }, 300); }; docs.append(d); } };
 draw();</script></body></html>`);
   }
+  if (u.pathname === '/spl') { // questions built like SmartRecruiters: texts through slots, radio buttons slotted into a group, lists with several answers
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(`<!doctype html><html lang="de"><meta charset="utf-8"><body style="margin:60px"><h2>Vorabfragen</h2><script>
+const part = (name, f) => customElements.define(name, class extends HTMLElement { connectedCallback() { if (!this.shadowRoot) f(this, this.attachShadow({ mode: 'open' })); } });
+const L = '<label id="g-label"><slot name="label"></slot><span>*</span></label>'; window.picks = {};
+part('s-radio', (h, s) => { s.innerHTML = '<label><i>o</i><slot></slot></label>'; h.setAttribute('role', 'radio'); h.setAttribute('aria-checked', 'false'); s.querySelector('label').onclick = () => { for (const x of h.parentElement.querySelectorAll('s-radio')) x.setAttribute('aria-checked', String(x === h)); picks[h.parentElement.id] = h.textContent; }; });
+part('s-group', (h, s) => { s.innerHTML = L + '<fieldset role="radiogroup" aria-labelledby="g-label"><slot></slot></fieldset>'; });
+part('s-check', (h, s) => { s.innerHTML = '<label id="g-label" for="i"><slot></slot><span>*</span></label><input id="i" type="checkbox" aria-required="true">'; });
+part('s-autocomplete', (h, s) => { s.innerHTML = L + '<div id="chips"></div><input aria-labelledby="g-label" aria-required="true" style="width:400px"><div id="l"></div>'; const i = s.querySelector('input'); const l = s.getElementById('l'); const many = h.hasAttribute('many');
+  const draw = () => { l.innerHTML = ''; for (const o of h.getAttribute('options').split('|')) if (!i.value || o.toLowerCase().includes(i.value.toLowerCase())) { const d = document.createElement('div'); d.setAttribute('role', 'option'); d.textContent = o; d.onclick = () => { picks[h.id] = many ? [...(picks[h.id] || []), o] : o; l.innerHTML = ''; if (!many) i.value = o; else s.getElementById('chips').innerHTML += '<span class="chip">' + o + '</span>'; }; l.append(d); } };
+  i.onclick = i.oninput = draw; i.addEventListener('focusout', () => setTimeout(() => { l.innerHTML = ''; }, 50)); });
+</script><label for="v">Vorname*</label><input id="v" required><form>
+<s-group id="site"><span slot="label">Bist du in der Lage, regelmäßig vor Ort im Labor zu arbeiten?</span><s-radio>Ja</s-radio><s-radio>Nein</s-radio></s-group>
+<s-group id="moon"><span slot="label">Warst du schon auf dem Mond?</span><s-radio>Ja</s-radio><s-radio>Nein</s-radio></s-group>
+<s-autocomplete id="tools" many options="Windows|Linux|Python|Git / Jenkins"><span slot="label">Welche IT-Kenntnisse und Tools bringst du bereits mit? (Mehrfachauswahl möglich)</span></s-autocomplete>
+<s-autocomplete id="de" options="Grundkenntnisse (A1-A2)|Gut (B1-B2)|Verhandlungssicher (C1-C2)"><span slot="label">Wie würdest du deine Deutschkenntnisse einschätzen?</span></s-autocomplete>
+<s-autocomplete id="grade" options="1,0 - 1,5|1,6 - 2,5"><span slot="label">In welchem Bereich liegt dein aktueller Notendurchschnitt?</span></s-autocomplete>
+<s-check id="privacy">Sie erklären, dass Sie die Datenschutzerklärung gelesen haben.</s-check></form></body></html>`);
+  }
   if (u.pathname === '/ask') { // a translated page: the label's text is cut into pieces and comes through a slot, only the star is in the label
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><body style="margin:60px"><script>
@@ -611,6 +630,23 @@ async function main() {
         const got = [await files(), (await evalIn(`(${stepPage})(false)`, tab)).button, await evalIn(`(${pressButton})('Weiter')`, tab), await evalIn('window.went', tab)];
         check('Form of components: CV under its late heading, the Next button is found and pressed', () => assert.deepEqual(got, [['', 'Resume.pdf'], 'next', true, 1]));
       }
+    }
+    {
+      const old = await cmd('server', { path: '/me' });
+      await cmd('server', { path: '/me', method: 'POST', body: { values: { ...old.values, german: 'B2', office: 'yes' }, extra: old.extra } });
+      await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/spl` });
+      let tab;
+      await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/spl')); if (!x) return false; tab = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'question tab');
+      const box = () => evalIn("(document.getElementById('dorkpilot-fill') || {}).innerText || ''", tab);
+      await waitFor(async () => (await evalIn('!!picks.de && !!picks.tools && !!picks.site && !document.documentElement.dataset.dorkpilotBusy', tab)), 20000, 'questions answered').catch(async (e) => { console.log('   questions:', JSON.stringify(await evalIn('picks', tab)), await box()); throw e; });
+      await sleep(2500);
+      const picks = await evalIn('picks', tab); const text = await box(); const step = await evalIn(`(${stepPage})(true)`, tab);
+      const noted = (await cmd('server', { path: '/questions' })).questions.find((x) => x.question.includes('Notendurchschnitt'));
+      await cmd('server', { path: '/me', method: 'POST', body: { values: { ...old.values, office: old.values.office || '' }, extra: old.extra } });
+      check('Questions in nested components: yes/no, language level and known tools chosen, privacy box ticked, the unknown ones named', () => {
+        assert.deepEqual(picks, { site: 'Ja', tools: ['Linux', 'Python'], de: 'Gut (B1-B2)' }); assert.ok(text.includes('Mond') && text.includes('Notendurchschnitt') && !text.includes('IT-Kenntnisse'), text);
+        assert.deepEqual(noted.options, ['1,0 - 1,5', '1,6 - 2,5']); assert.ok(!step.need.some((x) => x.includes('Datenschutz')), JSON.stringify(step.need));
+      });
     }
     for (const q of ['', '?again']) {
       await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/ask${q}` });

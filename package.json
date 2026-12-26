@@ -1,6 +1,6 @@
 {
     "name":  "dorkpilot",
-    "version":  "1.0.5",
+    "version":  "1.0.6",
     "private":  true,
     "type":  "module",
     "description":  "Development scripts for the DorkPilot Chrome extension (not part of the extension package).",

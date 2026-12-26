@@ -8,7 +8,7 @@ from pathlib import Path
 
 os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-e2e-")
 Path(os.environ["JOBPILOT_DATA"], "token").write_text(sys.argv[1])
-Path(os.environ["JOBPILOT_DATA"], "profile.json").write_text('{"name": "Ada Test", "email": "ada@example.de", "phone": "+49 1", "city": "Ulm", "history": {"en": {"experience": {"title": "Data Analyst Intern", "company": "Example Ltd", "location": "Rajkot, India", "country": "India", "description": "Cleaned data.", "from": "2024-04", "to": "2024-09"}, "education": {"institution": "Ulm University", "major": "AI", "degree": "B.Sc.", "from": "2024-10", "to": "2028-02", "current": true}}}}')
+Path(os.environ["JOBPILOT_DATA"], "profile.json").write_text('{"name": "Ada Test", "email": "ada@example.de", "phone": "+49 1", "city": "Ulm", "known": {"Python": "python", "Linux": "linux", "Git": "\\\\bgit\\\\b"}, "history": {"en": {"experience": {"title": "Data Analyst Intern", "company": "Example Ltd", "location": "Rajkot, India", "country": "India", "description": "Cleaned data.", "from": "2024-04", "to": "2024-09"}, "education": {"institution": "Ulm University", "major": "AI", "degree": "B.Sc.", "from": "2024-10", "to": "2028-02", "current": true}}}}')
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
 import api, collect, feeds, store  # noqa: E401, E402
 

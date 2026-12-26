@@ -124,8 +124,9 @@ def describe():
     fields = [{"key": k, "label": label, "kind": "choice" if isinstance(kind, tuple) else kind, "options": list(kind) if isinstance(kind, tuple) else [],
                "group": group, "hint": hint, "optional": k in OPTIONAL} for k, label, kind, group, hint in FIELDS]
     path = store.DATA / "profile.json"
-    history = json.loads(path.read_text(encoding="utf-8")).get("history", {}) if path.exists() else {}  # {lang: {experience, education}}
-    return {"fields": fields, **me, "history": history, "documents": ["enrolment"] if (store.DATA / "enrolment.pdf").is_file() else [], "missing": [f["label"] for f in fields if not f["optional"] and not me["values"][f["key"]]]}
+    profile = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    history = profile.get("history", {})  # {lang: {experience, education}}
+    return {"fields": fields, **me, "history": history, "skills": list(profile.get("known", {}).items()), "documents": ["enrolment"] if (store.DATA / "enrolment.pdf").is_file() else [], "missing": [f["label"] for f in fields if not f["optional"] and not me["values"][f["key"]]]}
 
 
 def to_copy():
