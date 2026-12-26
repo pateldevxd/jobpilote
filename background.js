@@ -1198,11 +1198,14 @@ async function fillHistory({ lang }, sender) {
 
 // You chose an option by hand: kept as your answer to this question, unless your information already says the same.
 async function fillLearn({ field, answer, lang }, sender) {
-  if ((await fillTabs())[sender.tab.id] === undefined || !mayFill(sender.url) || !field || !Array.isArray(field.options) || !field.options.includes(answer)) return;
+  if ((await fillTabs())[sender.tab.id] === undefined || !mayFill(sender.url) || !field || typeof answer !== 'string' || !answer.trim()) return;
   const question = String(field.label).slice(0, 300);
+  const typed = ['text', 'combo', 'number'].includes(field.kind);
+  // Typed: never secrets or numbers of documents, nor answers written for one company.
+  if (typed ? answer.length > 300 || question.length < 8 || /passwor|captcha|\bcode\b|\biban\b|konto|bank|steuer|\btax\b|sozialvers|social sec|passport|reisepass|ausweis|why|warum|motivation/i.test(question) : !Array.isArray(field.options) || !field.options.includes(answer)) return;
   const me = await serverCall({ path: '/me' });
   const known = planFill([field], me, { lang: /^de/i.test(lang || '') ? 'de' : 'en' })[0];
-  if (known && field.options[known.option] === answer) return;
+  if (known && (typed || field.options[known.option] === answer)) return;
   const extra = [...me.extra.filter((x) => x.question !== question), { question, answer }];
   if (extra.length <= 100) await serverCall({ method: 'POST', path: '/me', body: { values: me.values, extra } });
 }
@@ -1308,7 +1311,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn', 'pageLearn', 'fillHistory']);
+const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn', 'pageLearn', 'fillHistory', 'fillOpenQuestions']);
 const HANDLERS = {
   start: () => serial(cmdStart),
   next: () => serial(cmdNext),
@@ -1332,6 +1335,7 @@ const HANDLERS = {
   fillOpen: (m) => fillOpen(m),
   fillPlan: (m, sender) => fillPlan(m, sender),
   fillLearn: (m, sender) => serial(() => fillLearn(m, sender)),
+  fillOpenQuestions: async (m, sender) => { const id = (await fillTabs())[sender.tab.id]; if (id === undefined || !mayFill(sender.url) || !Array.isArray(m.questions)) return {}; return serverCall({ method: 'POST', path: '/questions', body: { id, host: new URL(sender.url).hostname, questions: m.questions } }); },
   fillHistory: (m, sender) => fillHistory(m, sender),
   pageLearn: async (m, sender) => { if (!mayFill(sender.url) || !m.page || !Array.isArray(m.page.items)) throw new Error('This page cannot be read.'); return serverCall({ method: 'POST', path: '/learn', body: m.page }); },
   proxyConnect: () => connectProxy(),

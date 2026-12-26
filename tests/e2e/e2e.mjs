@@ -114,6 +114,12 @@ const draw = () => { docs.innerHTML = ''; for (const [k, l] of Object.entries(li
   d.querySelector('input').onchange = (e) => { const n = [...e.target.files].map((x) => x.name); setTimeout(() => { l.push(...n); draw(); }, 300); }; docs.append(d); } };
 draw();</script></body></html>`);
   }
+  if (u.pathname === '/ask') { // a translated page: the label's text is cut into pieces and comes through a slot, only the star is in the label
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><body style="margin:60px"><script>
+customElements.define('x-q', class extends HTMLElement { connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<label for="i"><slot></slot><span>*</span></label><br><input id="i" style="width:300px" aria-required="true">'; } });
+</script><label for="v">First name*</label><input id="v" required><x-q id="tram"><font><font>Which tram do you </font></font><b><font>usually</font></b><font><font> take?</font></font></x-q></body></html>`);
+  }
   if (u.pathname === '/calendar') { // one question per page, a calendar that is always open, starting two months back
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(`<!doctype html><html lang="de"><meta charset="utf-8"><body><h1>Werkstudent</h1><main><h2>Wann wäre Ihr frühestmögliches Startdatum?</h2><div id="c" style="width:700px"></div></main><div id="nav"></div><script>
@@ -605,6 +611,22 @@ async function main() {
         const got = [await files(), (await evalIn(`(${stepPage})(false)`, tab)).button, await evalIn(`(${pressButton})('Weiter')`, tab), await evalIn('window.went', tab)];
         check('Form of components: CV under its late heading, the Next button is found and pressed', () => assert.deepEqual(got, [['', 'Resume.pdf'], 'next', true, 1]));
       }
+    }
+    for (const q of ['', '?again']) {
+      await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/ask${q}` });
+      let tab;
+      await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/ask' + q)); if (!x) return false; tab = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'ask tab');
+      const value = () => evalIn("tram.shadowRoot.querySelector('input').value", tab);
+      if (q) { await waitFor(async () => (await value()) === 'Line 5', 10000, 'answer used again'); check('A new question on a translated page is named, noted, and your answer is used the next time', () => {}); continue; }
+      await waitFor(async () => (await evalIn("(document.getElementById('dorkpilot-fill') || {}).innerText || ''", tab)).includes('Which tram do you usually take?'), 10000, 'question named').catch(async (e) => { console.log('   ask:', await evalIn("(document.getElementById('dorkpilot-fill') || {}).innerText", tab)); throw e; });
+      await waitFor(async () => (await cmd('server', { path: '/questions' })).questions.some((x) => x.question.startsWith('Which tram')), 5000, 'question noted');
+      await evalIn("tram.shadowRoot.querySelector('input').focus()", tab);
+      await cdp.send('Input.insertText', { text: 'Line 5' }, tab);
+      await sleep(900);
+      const early = (await cmd('server', { path: '/me' })).extra.some((x) => x.answer.startsWith('Line'));
+      await evalIn("tram.shadowRoot.querySelector('input').blur()", tab);
+      await waitFor(async () => (await cmd('server', { path: '/me' })).extra.some((x) => x.answer === 'Line 5'), 8000, 'typed answer remembered');
+      assert.equal(early, false); // not while you are still typing
     }
     {
       await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/calendar` });

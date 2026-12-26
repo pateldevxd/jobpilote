@@ -164,6 +164,13 @@ class Api(unittest.TestCase):
         f = {x["id"]: x["enabled"] for x in self.call("GET", "/feeds")[1]["feeds"]}
         self.assertEqual(f, {"greenhouse:x": 1, "personio:acme": 0})
 
+    def test_open_questions_are_kept_once(self):
+        ask = {"id": 7, "host": "jobs.example.com", "questions": [{"question": "Which tram?", "kind": "text"}, {"question": " "}, 5]}
+        self.call("POST", "/questions", ask)
+        got = self.call("POST", "/questions", ask)[1]["questions"]
+        self.assertEqual([(q["question"], q["application"]) for q in got], [("Which tram?", 7)])
+        self.assertEqual(self.call("GET", "/questions")[1]["questions"], got)
+
     def test_learned_form_is_private(self):
         self.assertEqual(self.call("POST", "/learn", {"host": "../x", "items": []})[0], 400)
         self.assertEqual(self.call("POST", "/learn", {"host": "jobs.example.com", "items": [{"field": "input", "value": "Ada"}], "x": 1})[0], 200)
