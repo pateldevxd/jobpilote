@@ -387,8 +387,8 @@ class Live:
     def answer(self, payload, ctx):
         """fillPage asks which of its fields we know. Only those values go to the page."""
         try:
-            ask = json.loads(payload)
-            m, reply = ask["m"], {}
+            got = json.loads(payload)
+            m, reply = got["m"], {}
             if m.get("cmd") == "fillState":
                 self.need, self.filled = [str(x)[:80] for x in m.get("open", [])][:20], int(m.get("filled", 0))
             elif m.get("cmd") == "fillPlan":
@@ -397,7 +397,7 @@ class Live:
                 u = urlsplit(self.ev("location.href", contextId=ctx))
                 ours = u.hostname in self.hosts or self.ev(f"known({json.dumps(u.geturl())})", self.brain)
                 reply = ask.ask(self.app["id"], u.hostname or "", m.get("lang") or "", m.get("questions")) if ours and (u.scheme == "https" or not self.https_only) else {}
-            self.ev(f"jobpilotAnswer({int(ask['n'])}, {json.dumps(reply)})", contextId=ctx)
+            self.ev(f"jobpilotAnswer({int(got['n'])}, {json.dumps(reply)})", contextId=ctx)
         except Exception as e:
             print("LIVE", type(e).__name__, file=sys.stderr)
 
