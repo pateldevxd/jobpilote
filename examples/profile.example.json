@@ -1,0 +1,311 @@
+{
+ "name": "Alex Example",
+ "phone": "+49 000 0000000",
+ "email": "alex@example.com",
+ "linkedin": "linkedin.com/in/alex-example",
+ "links": [
+  "github.com/alex-example"
+ ],
+ "city": "Musterstadt",
+ "place": {
+  "de": "Musterstadt",
+  "en": "Musterstadt, Germany"
+ },
+ "available": {
+  "werkstudent": {
+   "de": "Verfügbar als Werkstudent: bis zu 20 Stunden pro Woche, ab sofort.",
+   "en": "Available as a working student: up to 20 hours per week, starting immediately."
+  },
+  "other": {
+   "de": "Startzeitpunkt nach Absprache.",
+   "en": "Start date by arrangement."
+  }
+ },
+ "study": {
+  "werkstudent": {
+   "de": "Ich studiere Informatik an der Hochschule Musterstadt und kann Sie mit bis zu 20 Stunden pro Woche unterstützen.",
+   "en": "I am studying Computer Science at Musterstadt University and can support your team for up to 20 hours per week."
+  },
+  "other": {
+   "de": "Ich studiere Informatik an der Hochschule Musterstadt.",
+   "en": "I am studying Computer Science at Musterstadt University."
+  }
+ },
+ "closing": {
+  "de": "Über die Einladung zu einem Gespräch freue ich mich sehr.",
+  "en": "I would welcome the chance to discuss my application in an interview."
+ },
+ "languages": {
+  "de": [
+   "Sprachen",
+   "Deutsch (B2), Englisch (C1)"
+  ],
+  "en": [
+   "Languages",
+   "English (C1), German (B2)"
+  ]
+ },
+ "education": {
+  "de": [
+   [
+    "Bachelor of Science (B.Sc.) Informatik",
+    "Okt. 2024 – Feb. 2028 (voraussichtlich)",
+    "Hochschule Musterstadt",
+    "Musterstadt"
+   ]
+  ],
+  "en": [
+   [
+    "Bachelor of Science (B.Sc.) in Computer Science",
+    "October 2024 – February 2028 (expected)",
+    "Musterstadt University",
+    "Musterstadt, Germany"
+   ]
+  ]
+ },
+ "job": {
+  "de": [
+   "Beispiel GmbH",
+   "Apr. 2024 – Sep. 2024",
+   "Praktikant Datenanalyse",
+   "Musterstadt"
+  ],
+  "en": [
+   "Example Ltd",
+   "April 2024 – September 2024",
+   "Data Analysis Intern",
+   "Musterstadt, Germany"
+  ]
+ },
+ "projects": {
+  "shop": {
+   "de": [
+    "2025",
+    "Eigenes Projekt"
+   ],
+   "en": [
+    "2025",
+    "Own project"
+   ]
+  }
+ },
+ "known": {
+  "Python": "\\bpython\\b",
+  "SQL": "\\bsql\\b",
+  "PostgreSQL": "postgres",
+  "FastAPI": "fastapi",
+  "Excel": "\\bexcel\\b",
+  "Git": "\\bgit(hub)?\\b",
+  "JavaScript": "javascript"
+ },
+ "focus": {
+  "data": {
+   "match": "data analy|datenanaly|analytics|\\bsql\\b|\\bbi\\b|reporting|\\bdata\\b|\\bdaten\\b",
+   "de": {
+    "headline": "Student | Datenanalyse mit Python und SQL",
+    "profile": "Informatikstudent mit Interesse an sauberen Lösungen, die im Alltag genutzt werden.",
+    "skills": [
+     [
+      "Daten",
+      "Python, SQL, PostgreSQL, Excel"
+     ],
+     [
+      "Werkzeuge",
+      "Git, FastAPI"
+     ]
+    ],
+    "projects": [
+     [
+      "shop",
+      "Preisvergleich als Web-App",
+      "Python, FastAPI, PostgreSQL",
+      [
+       "**Daten:** 1.200 Produkte täglich eingelesen und geprüft.",
+       "**Web-App:** Suche und Preisverlauf selbst entwickelt."
+      ]
+     ]
+    ],
+    "work": [
+     "Berichte in Excel automatisiert und den Aufwand pro Woche halbiert."
+    ],
+    "opener": "In meinem Projekt Preisvergleich habe ich gelernt, aus unordentlichen Daten eine brauchbare Anwendung zu bauen.",
+    "letter": [
+     [
+      "Eigenes Projekt.",
+      "Meine Web-App liest täglich 1.200 Produkte ein und zeigt den Preisverlauf."
+     ],
+     [
+      "Praxis.",
+      "In meinem Praktikum habe ich Berichte in Excel automatisiert."
+     ]
+    ]
+   },
+   "en": {
+    "headline": "Student | Data analysis with Python and SQL",
+    "profile": "Computer science student who likes clean solutions that people really use.",
+    "skills": [
+     [
+      "Data",
+      "Python, SQL, PostgreSQL, Excel"
+     ],
+     [
+      "Tools",
+      "Git, FastAPI"
+     ]
+    ],
+    "projects": [
+     [
+      "shop",
+      "Price comparison web app",
+      "Python, FastAPI, PostgreSQL",
+      [
+       "**Data:** loaded and checked 1,200 products every day.",
+       "**Web app:** built the search and the price history."
+      ]
+     ]
+    ],
+    "work": [
+     "Automated reports in Excel and halved the weekly effort."
+    ],
+    "opener": "In my price comparison project I learned to turn messy data into an application people can use.",
+    "letter": [
+     [
+      "Own project.",
+      "My web app loads 1,200 products every day and shows how prices change."
+     ],
+     [
+      "Practice.",
+      "During my internship I automated reports in Excel."
+     ]
+    ]
+   }
+  },
+  "software": {
+   "match": "software|entwickler|developer|backend|frontend|python|javascript|informatik",
+   "de": {
+    "headline": "Student | Softwareentwicklung mit Python",
+    "profile": "Informatikstudent mit Interesse an sauberen Lösungen, die im Alltag genutzt werden.",
+    "skills": [
+     [
+      "Programmierung",
+      "Python, JavaScript, SQL"
+     ],
+     [
+      "Werkzeuge",
+      "FastAPI, Git, PostgreSQL"
+     ]
+    ],
+    "projects": [
+     [
+      "shop",
+      "Preisvergleich als Web-App",
+      "Python, FastAPI, PostgreSQL",
+      [
+       "**Daten:** 1.200 Produkte täglich eingelesen und geprüft.",
+       "**Web-App:** Suche und Preisverlauf selbst entwickelt."
+      ]
+     ]
+    ],
+    "work": [
+     "Berichte in Excel automatisiert und den Aufwand pro Woche halbiert."
+    ],
+    "opener": "In meinem Projekt Preisvergleich habe ich gelernt, aus unordentlichen Daten eine brauchbare Anwendung zu bauen.",
+    "letter": [
+     [
+      "Eigenes Projekt.",
+      "Meine Web-App liest täglich 1.200 Produkte ein und zeigt den Preisverlauf."
+     ],
+     [
+      "Praxis.",
+      "In meinem Praktikum habe ich Berichte in Excel automatisiert."
+     ]
+    ]
+   },
+   "en": {
+    "headline": "Student | Software development with Python",
+    "profile": "Computer science student who likes clean solutions that people really use.",
+    "skills": [
+     [
+      "Programming",
+      "Python, JavaScript, SQL"
+     ],
+     [
+      "Tools",
+      "FastAPI, Git, PostgreSQL"
+     ]
+    ],
+    "projects": [
+     [
+      "shop",
+      "Price comparison web app",
+      "Python, FastAPI, PostgreSQL",
+      [
+       "**Data:** loaded and checked 1,200 products every day.",
+       "**Web app:** built the search and the price history."
+      ]
+     ]
+    ],
+    "work": [
+     "Automated reports in Excel and halved the weekly effort."
+    ],
+    "opener": "In my price comparison project I learned to turn messy data into an application people can use.",
+    "letter": [
+     [
+      "Own project.",
+      "My web app loads 1,200 products every day and shows how prices change."
+     ],
+     [
+      "Practice.",
+      "During my internship I automated reports in Excel."
+     ]
+    ]
+   }
+  }
+ },
+ "history": {
+  "de": {
+   "experience": {
+    "title": "Praktikant Datenanalyse",
+    "company": "Beispiel GmbH",
+    "location": "Musterstadt",
+    "country": "Germany|Deutschland",
+    "description": "Berichte in Excel automatisiert.",
+    "from": "2024-04",
+    "to": "2024-09",
+    "current": false
+   },
+   "education": {
+    "institution": "Hochschule Musterstadt",
+    "major": "Informatik",
+    "degree": "Bachelor of Science (B.Sc.)",
+    "location": "Musterstadt",
+    "country": "Germany|Deutschland",
+    "from": "2024-10",
+    "to": "2028-02",
+    "current": true
+   }
+  },
+  "en": {
+   "experience": {
+    "title": "Data Analysis Intern",
+    "company": "Example Ltd",
+    "location": "Musterstadt",
+    "country": "Germany|Deutschland",
+    "description": "Automated reports in Excel.",
+    "from": "2024-04",
+    "to": "2024-09",
+    "current": false
+   },
+   "education": {
+    "institution": "Musterstadt University",
+    "major": "Computer Science",
+    "degree": "Bachelor of Science (B.Sc.)",
+    "location": "Musterstadt",
+    "country": "Germany|Deutschland",
+    "from": "2024-10",
+    "to": "2028-02",
+    "current": true
+   }
+  }
+ }
+}

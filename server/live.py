@@ -59,7 +59,8 @@ class Chrome:
 
     def __init__(self, folder, on_event, keep=False):
         """keep: the profile with your Google login. It is never emptied."""
-        path = os.environ.get("CHROME_PATH") or shutil.which("google-chrome") or shutil.which("chromium")
+        path = os.environ.get("CHROME_PATH") or shutil.which("google-chrome") or shutil.which("chromium") or next(
+            (p for p in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", str(Path.home() / "Applications/Google Chrome.app/Contents/MacOS/Google Chrome")) if os.path.exists(p)), None)
         if not path:
             raise ValueError("Chrome is not installed on the job server")
         if not keep:

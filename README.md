@@ -1,6 +1,6 @@
 # DorkPilot
 
-A Chrome extension that works through a list of search queries (dorks), saves the results, optionally visits the result pages to extract public data, and exports everything. It needs no server, no API keys and no AI.
+A Chrome extension that works through a list of search queries (dorks), saves the results, optionally visits the result pages to extract public data, and exports everything. That part needs no server, no API keys and no AI. An optional job server on your own computer finds new student jobs, writes a CV and letter for each and fills in the forms.
 
 ## How it works
 
@@ -26,9 +26,9 @@ When you import, DorkPilot flags operators the selected engine does not document
 
 ## Install (Chrome Developer Mode)
 
-1. Unzip `DorkPilot-1.0.0.zip`.
+1. Download this repository (green **Code** button, **Download ZIP**, unzip it) or clone it.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
-3. Click **Load unpacked** and choose the unzipped `DorkPilot` folder.
+3. Click **Load unpacked** and choose the folder with `manifest.json` in it.
 4. Click the DorkPilot icon in the toolbar (pin it via the puzzle icon) to open the dashboard.
 
 ## First run
@@ -79,7 +79,9 @@ The **New jobs** page lists recent Werkstudent jobs (internships and theses are 
 - **Save** jobs, then **Send saved to Apply links**. Jobs from Arbeitnow have no direct apply link: open their job page.
 - A source that refuses or limits requests is paused alone and tried again later, with growing waits.
 
-Install the server on a Linux computer in your Tailscale network (Python 3.10+, no sudo, no packages):
+**On your own computer** (only that computer can reach it): `sh server/install-here.sh` on Linux, `sh server/install-mac.sh` on a Mac. Step by step for a Mac: [SETUP-MAC.md](SETUP-MAC.md).
+
+Or install the server on a Linux computer in your Tailscale network (Python 3.10+, no sudo, no packages):
 
 ```
 server/install.sh user@100.x.y.z

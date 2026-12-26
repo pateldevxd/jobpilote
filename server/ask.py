@@ -46,7 +46,7 @@ def program():
     want = os.environ.get("JOBPILOT_CLAUDE")
     if want:
         return None if want == "off" else want
-    found = shutil.which("claude") or next((str(p) for p in [Path.home() / ".local/bin/claude"] if p.is_file()), None)
+    found = shutil.which("claude") or next((str(p) for p in [Path.home() / ".local/bin/claude", Path("/opt/homebrew/bin/claude"), Path("/usr/local/bin/claude")] if p.is_file()), None)
     if found:
         return found
     for pattern in (".nvm/versions/node/*/bin/claude", ".vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude"):
