@@ -8,7 +8,7 @@ from pathlib import Path
 
 os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-e2e-")
 Path(os.environ["JOBPILOT_DATA"], "token").write_text(sys.argv[1])
-Path(os.environ["JOBPILOT_DATA"], "profile.json").write_text('{"name": "Ada Test", "email": "ada@example.de", "phone": "+49 1", "city": "Ulm"}')
+Path(os.environ["JOBPILOT_DATA"], "profile.json").write_text('{"name": "Ada Test", "email": "ada@example.de", "phone": "+49 1", "city": "Ulm", "history": {"en": {"experience": {"title": "Data Analyst Intern", "company": "Example Ltd", "location": "Rajkot, India", "country": "India", "description": "Cleaned data.", "from": "2024-04", "to": "2024-09"}, "education": {"institution": "Ulm University", "major": "AI", "degree": "B.Sc.", "from": "2024-10", "to": "2028-02", "current": true}}}}')
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
 import api, collect, feeds, store  # noqa: E401, E402
 
@@ -29,6 +29,7 @@ folder = store.DATA / "applications" / "1"
 folder.mkdir(parents=True)
 (folder / "cv.pdf").write_bytes(b"%PDF-1.4 test")
 (folder / "letter.pdf").write_bytes(b"%PDF-1.4 letter")
+(folder / "tailored.json").write_text('{"answers": [{"question": "Why do you want to join us?", "answer": "Because of Example."}]}')
 db.close()
 server = api.make_server("127.0.0.1", 0, sys.argv[1])
 print(f"http://127.0.0.1:{server.server_port}", flush=True)

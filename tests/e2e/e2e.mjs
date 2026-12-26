@@ -114,6 +114,29 @@ const draw = () => { docs.innerHTML = ''; for (const [k, l] of Object.entries(li
   d.querySelector('input').onchange = (e) => { const n = [...e.target.files].map((x) => x.name); setTimeout(() => { l.push(...n); draw(); }, 300); }; docs.append(d); } };
 draw();</script></body></html>`);
   }
+  if (u.pathname === '/blocks') { // Experience and Education behind "Add", a calendar and search lists built from components; ?old: an entry is there
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><style>body{margin:0 60px;font:14px sans-serif}h2{font-size:24px;display:inline-block;width:500px;margin:14px 0}div{line-height:1.4}</style><body><script>
+const L = window.saved = { experience: [], education: [] }; window.adds = 0; window.clicks = 0;
+const part = (name, f) => customElements.define(name, class extends HTMLElement { connectedCallback() { if (!this.shadowRoot) f(this, this.attachShadow({ mode: 'open' })); } });
+part('x-button', (h, s) => { s.innerHTML = '<button type="button"><slot></slot></button>'; });
+part('x-text', (h, s) => { s.innerHTML = '<div>' + h.getAttribute('data-t') + '</div><input style="width:300px">'; });
+part('x-check', (h, s) => { s.innerHTML = '<label><input type="checkbox"><slot></slot></label>'; });
+part('x-autocomplete', (h, s) => { s.innerHTML = '<div>' + h.getAttribute('data-t') + '</div><input style="width:300px"><div id="l"></div>'; const i = s.querySelector('input'); h.ok = '';
+  i.oninput = () => { h.ok = ''; setTimeout(() => { const l = s.getElementById('l'); l.innerHTML = ''; for (const c of ['Ulm, Kansas, United States', 'Ulm, Baden-Württemberg, Germany', 'Ulmen, Germany', 'Data Analyst', 'Data Analyst Intern']) if (i.value && c.toLowerCase().startsWith(i.value.toLowerCase())) { const d = document.createElement('div'); d.innerHTML = '<b>' + c.slice(0, i.value.length) + '</b>' + c.slice(i.value.length); d.onclick = () => { i.value = h.ok = c; l.innerHTML = ''; }; l.append(d); } }, 700); };
+  i.addEventListener('focusout', () => { if (h.hasAttribute('strict') && !h.ok) i.value = ''; }); });
+part('x-date', (h, s) => { s.innerHTML = '<div>' + h.getAttribute('data-t') + '</div><input placeholder="Pick a date" readonly><div id="c" hidden></div>'; const i = s.querySelector('input'); const c = s.getElementById('c'); let y = 2026; let m = 11;
+  const draw = () => { c.innerHTML = '<button aria-label="Previous year">«</button><button aria-label="Previous month">‹</button><span>' + new Date(y, m, 1).toLocaleString('en', { month: 'long' }) + ' ' + y + '</span><button aria-label="Next month">›</button><button aria-label="Next year">»</button><div id="d"></div>'; const b = c.querySelectorAll('button'); b[1].onclick = () => { if (--m < 0) { m = 11; y--; } draw(); }; b[2].onclick = () => { if (++m > 11) { m = 0; y++; } draw(); };
+    for (let d = -2; d <= 33; d++) { const t = new Date(y, m, d); const x = document.createElement('button'); x.textContent = t.getDate(); x.onclick = () => { h.iso = t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); i.value = String(t.getMonth() + 1).padStart(2, '0') + '/' + String(t.getDate()).padStart(2, '0') + '/' + t.getFullYear(); c.hidden = true; }; c.lastChild.append(x); } };
+  i.onclick = () => { c.hidden = false; draw(); }; });
+const T = { experience: [['x-autocomplete', 'Title*'], ['x-text', 'Company'], ['x-text', 'Office location'], ['x-text', 'Description'], ['x-date', 'From*'], ['x-date', 'To*'], ['x-check', 'I currently work here']], education: [['x-text', 'Institution*'], ['x-text', 'Major'], ['x-text', 'Degree'], ['x-text', 'School location'], ['x-text', 'Description'], ['x-date', 'From'], ['x-date', 'To'], ['x-check', 'I currently attend']] };
+if (location.search === '?old') L.experience.push(['Old job']);
+const draw = (k) => { const p = document.getElementById(k); p.innerHTML = L[k].map((x) => '<div>' + x.join(' | ') + '</div>').join(''); };
+const add = (k) => { window.adds++; const p = document.getElementById(k); const b = document.createElement('div'); b.innerHTML = T[k].map(([t, l]) => t === 'x-check' ? '<x-check>' + l + '</x-check>' : '<' + t + ' data-t="' + l + '"></' + t + '>').join('') + '<x-button>Cancel</x-button><x-button>Save</x-button>'; p.append(b);
+  b.lastChild.onclick = () => { window.clicks++; const v = [...b.children].slice(0, -2).map((x) => x.iso || (x.tagName === 'X-CHECK' ? x.shadowRoot.querySelector('input').checked : x.shadowRoot.querySelector('input').value)); if (T[k].every(([, l], n) => !l.includes('*') || v[n])) { L[k].push(v); draw(k); } }; };
+</script><label for="v">First name*</label><input id="v" required><x-autocomplete strict id="city" data-t="City*"></x-autocomplete><label for="why">Why do you want to join us?*</label><textarea id="why" required></textarea>
+<div><h2>Experience</h2><x-button onclick="add('experience')">+ Add</x-button></div><div id="experience"></div><div><h2>Education</h2><x-button onclick="add('education')">+ Add</x-button></div><div id="education"></div><h2>Your Profiles</h2><p>Fields marked with * are required.</p><script>draw('experience');</script></body></html>`);
+  }
   if (u.pathname === '/parts') { // built from components: heading, upload text and button text come through slots, the heading late
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(`<!doctype html><html lang="de"><meta charset="utf-8"><body><script>
@@ -570,6 +593,20 @@ async function main() {
         const got = [await files(), (await evalIn(`(${stepPage})(false)`, tab)).button, await evalIn(`(${pressButton})('Weiter')`, tab), await evalIn('window.went', tab)];
         check('Form of components: CV under its late heading, the Next button is found and pressed', () => assert.deepEqual(got, [['', 'Resume.pdf'], 'next', true, 1]));
       }
+    }
+    for (const q of ['', '?old']) {
+      await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/blocks${q}` });
+      let tab;
+      await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/blocks' + q)); if (!x) return false; tab = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'blocks tab');
+      const look = () => evalIn(`({ ...saved, adds, clicks, city: city.shadowRoot.querySelector('input').value, why: why.value, box: (document.getElementById('dorkpilot-fill') || {}).innerText, busy: document.documentElement.dataset.dorkpilotBusy })`, tab);
+      await waitFor(async () => { const l = await look(); return l.education.length && !l.busy; }, 40000, 'saved blocks').catch(async (e) => { console.log('   blocks:', JSON.stringify(await look())); throw e; });
+      await sleep(1500);
+      const l = await look();
+      const job = ['Data Analyst Intern', 'Example Ltd', 'Rajkot, India', 'Cleaned data.', '2024-4-1', '2024-9-1', false];
+      check(q ? 'Form with blocks: an entry that is there already is left alone' : 'Form with blocks: Add, right dates from the calendar, Save, once each; city from its list; own answer for this company', () => {
+        assert.deepEqual(l.experience, q ? [['Old job']] : [job]); assert.deepEqual(l.education, [['Ulm University', 'AI', 'B.Sc.', '', '', '2024-10-1', '', true]]);
+        assert.deepEqual([l.adds, l.clicks], q ? [1, 1] : [2, 2]); assert.equal(l.city, 'Ulm, Baden-Württemberg, Germany'); assert.equal(l.why, 'Because of Example.'); assert.ok(!l.box.includes('Still yours'));
+      });
     }
     await evalIn('panel.hidden = false', form);
     await waitFor(async () => { const r = await read(); return r.late === 'Ulm' && r.cv2 === 0; }, 10000, 'opened tab');

@@ -1183,9 +1183,17 @@ async function fillPlan({ fields, lang }, sender) {
   if (id === undefined || !mayFill(sender.url) || !Array.isArray(fields)) throw new Error('This tab was not opened for filling.');
   const me = await serverCall({ path: '/me' });
   const app = id ? (await serverCall({ path: '/applications' })).applications.find((a) => a.id === id) : null;
+  if (app && Array.isArray(app.answers)) me.extra = [...app.answers, ...me.extra]; // written for this company only
   const plan = planFill(fields.slice(0, 300), me, { lang: /^de/i.test(lang || '') ? 'de' : 'en', files: !!(app && app.lang), message: (app && app.message) || '', heard: app && app.source === 'arbeitnow' ? 'Arbeitnow' : app ? 'Company career page' : '' });
   for (const p of plan) if (p.files) p.files = await Promise.all(p.files.map(async (name) => ({ name: name === 'enrolment' ? 'Immatrikulationsbescheinigung.pdf' : decodeURIComponent(app[name + '_url'].split('/').pop()), pdf: (await serverCall({ path: `/applications/file?id=${id}&name=${name}` })).pdf })));
   return { plan };
+}
+
+// Your last job and your studies, for forms with an "Add" button. Only asked for when such a block is there.
+async function fillHistory({ lang }, sender) {
+  if ((await fillTabs())[sender.tab.id] === undefined || !mayFill(sender.url)) throw new Error('This tab was not opened for filling.');
+  const { history } = await serverCall({ path: '/me' });
+  return (history || {})[/^de/i.test(lang || '') ? 'de' : 'en'] || {};
 }
 
 // You chose an option by hand: kept as your answer to this question, unless your information already says the same.
@@ -1300,7 +1308,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn', 'pageLearn']);
+const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn', 'pageLearn', 'fillHistory']);
 const HANDLERS = {
   start: () => serial(cmdStart),
   next: () => serial(cmdNext),
@@ -1324,6 +1332,7 @@ const HANDLERS = {
   fillOpen: (m) => fillOpen(m),
   fillPlan: (m, sender) => fillPlan(m, sender),
   fillLearn: (m, sender) => serial(() => fillLearn(m, sender)),
+  fillHistory: (m, sender) => fillHistory(m, sender),
   pageLearn: async (m, sender) => { if (!mayFill(sender.url) || !m.page || !Array.isArray(m.page.items)) throw new Error('This page cannot be read.'); return serverCall({ method: 'POST', path: '/learn', body: m.page }); },
   proxyConnect: () => connectProxy(),
   proxyDisconnect: () => disconnectProxy(),

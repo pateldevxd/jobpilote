@@ -136,7 +136,7 @@ def applications(db, _q, _b):
         a["by_hand"] = a["status"] == "approved" and str(a["id"]) in aside
         # Arbeitnow forwards <job page>/apply to the company's own form.
         a["send_url"] = a["apply_url"] or (a["url"].split("?")[0].rstrip("/") + "/apply" if a["source"] == "arbeitnow" else a["url"])
-        a["message"] = documents.message(a["id"])
+        a["message"], a["answers"] = documents.message(a["id"]), documents.own_answers(a["id"])
         for name in documents.FILES if a["lang"] else ():
             a[name + "_url"] = f"/f/{a['id']}/{name}/{until}/{sign(token, a['id'], name, until)}/{SHOWN[name]}"
     return {"applications": out, "me": answers.to_copy(), "autopilot": {"on": autopilot.is_on(), "sent": autopilot.state(db)["sent"], "max": autopilot.PER_DAY}}

@@ -240,6 +240,12 @@ def message(app_id):
     return json.loads(path.read_text(encoding="utf-8")).get("message", "") if path.is_file() else ""
 
 
+def own_answers(app_id):
+    """Answers written for this company's own questions: [{question, answer}]."""
+    path = store.DATA / "applications" / str(app_id) / "tailored.json"
+    return json.loads(path.read_text(encoding="utf-8")).get("answers", []) if path.is_file() else []
+
+
 def make(db, app, profile, root):
     job = dict(db.execute("SELECT * FROM jobs WHERE key=?", (app["job_key"],)).fetchone())
     lang, focus = language(job), choose_focus(profile, job)
