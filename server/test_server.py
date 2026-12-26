@@ -10,8 +10,10 @@ import urllib.request
 from pathlib import Path
 
 os.environ["JOBPILOT_DATA"] = tempfile.mkdtemp(prefix="jobpilot-test-")
+os.environ["JOBPILOT_CLAUDE"] = "off"
 import answers  # noqa: E402
 import api  # noqa: E402
+import ask  # noqa: E402
 import autopilot as A  # noqa: E402
 import collect  # noqa: E402
 import documents as D  # noqa: E402
@@ -244,6 +246,51 @@ class Answers(unittest.TestCase):
                 answers.save(values, extra)
         self.assertEqual(answers.load(), me)
         answers._path().unlink()
+
+
+class Ask(unittest.TestCase):
+    KNOWN = "City: Ulm\nGerman: B2\nBuilt a chatbot with FastAPI and Qdrant."
+
+    def test_only_what_the_facts_say(self):
+        q = {"question": "Which level?", "kind": "select", "options": ["B1 / B2", "C1"], "max": 0}
+        self.assertEqual(ask.checked(q, "b1 / b2", "German: B2", self.KNOWN), "B1 / B2")
+        self.assertIsNone(ask.checked(q, "B2", "German: B2", self.KNOWN))  # no such option
+        self.assertIsNone(ask.checked(q, "C1", "German: C1", self.KNOWN))  # no such fact
+        self.assertIsNone(ask.checked(q, None, None, self.KNOWN))
+        n = {"question": "How many?", "kind": "number", "options": [], "max": 0}
+        self.assertIsNone(ask.checked(n, "about 3", "City: Ulm", self.KNOWN))
+        self.assertIsNone(ask.checked({**n, "kind": "textarea", "max": 5}, "Too long", "City: Ulm", self.KNOWN))
+
+    def test_private_matters_are_never_asked(self):
+        for q in ("Do you have a disability?", "Your IBAN please", "I consent to the privacy policy", "Steuer-ID", "Welche Konfession haben Sie?"):
+            self.assertTrue(ask.NEVER.search(q), q)
+        for q in ("Do you have a work permit for the European Union?", "Have you written source code in Java?", "Which city do you live in?"):
+            self.assertFalse(ask.NEVER.search(q), q)
+
+    def test_asked_once_and_kept(self):
+        calls = []
+
+        def run(prompt):
+            calls.append(prompt)
+            return [{"n": 0, "answer": "Ulm", "fact": "City: Ulm", "general": True}, {"n": 1, "answer": "Seven", "fact": "seven cats", "general": True}]
+        old = ask._run, ask.program, ask.facts
+        ask._run, ask.program, ask.facts = run, lambda: "claude", lambda _id: self.KNOWN
+        try:
+            qs = [{"question": "Which town is home?", "kind": "text"}, {"question": "How many cats?", "kind": "text"}, {"question": "Your health insurance?", "kind": "text"}]
+            self.assertEqual(ask.ask(0, "x.de", "en", qs), {"answers": [], "waiting": True})
+            for _ in range(100):
+                r = ask.ask(0, "x.de", "en", qs)
+                if not r["waiting"]:
+                    break
+                time.sleep(.02)
+            self.assertEqual(r, {"answers": [{"question": "Which town is home?", "answer": "Ulm"}], "waiting": False})
+            self.assertEqual(ask.ask(7, "y.de", "en", qs[:1])["answers"][0]["answer"], "Ulm")  # general: also for another job
+            self.assertEqual(len(calls), 1)
+            self.assertNotIn("health", calls[0])
+            ask.facts = lambda _id: "City: Bonn"  # you moved: the old answer no longer counts
+            self.assertEqual(ask.ask(0, "x.de", "en", qs[:1])["answers"], [])
+        finally:
+            ask._run, ask.program, ask.facts = old
 
 
 class Autopilot(unittest.TestCase):

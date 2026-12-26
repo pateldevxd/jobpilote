@@ -774,6 +774,7 @@ async function startForm(a, ok) {
   if (values.auto_send !== 'yes') return;
   const tabId = (r && r.tabId) || (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id;
   autoRuns.set(tabId, { app: a, hadForm: false, pressed: {}, last: '', since: Date.now(), opened: 0, busy: false });
+  autoStep(tabId); // the page may have loaded already
 }
 
 // ---------- sending an accepted application by itself ----------
@@ -843,6 +844,8 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   return false;
 });
 setInterval(() => { for (const tabId of autoRuns.keys()) autoStep(tabId); }, 1000); // starts on every new page; its bar then keeps the pace
+// Chrome runs the timers of a tab behind others only once a minute. A page that has loaded wakes this one at once.
+chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.status === 'complete' && autoRuns.has(tabId)) autoStep(tabId); });
 chrome.tabs.onRemoved.addListener((tabId) => { if (autoRuns.delete(tabId)) allOn = false; });
 
 // dashboard.html#fill=18 starts this accepted application at once. Websites cannot open this page.

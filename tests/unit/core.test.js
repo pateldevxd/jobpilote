@@ -426,7 +426,7 @@ test('application forms: which detail belongs to which question', async () => {
   const cases = { // questions seen on real Recruitee and Lever forms, and tricky ones
     'Full name *': 'full_name', 'Vor- und Nachname *': 'full_name', 'First and last name': 'full_name', Vorname: 'first_name', 'Last name': 'last_name', 'E-Mail-Adresse *': 'email', 'Telefonnummer *': 'phone',
     'Earliest entry date? *': 'start', 'What is your earliest possible start date? *': 'start', 'Wann ist dein frühestes Startdatum? ✱': 'start', 'What is your salary expectation? *': 'salary_hour', 'Until when are you registered as a student? *': 'study_end',
-    'What is your nationality? *': 'nationality', 'Current location ✱': 'city', 'LinkedIn URL': 'linkedin', 'Straße und Hausnummer': 'street', Hausnummer: 'house',
+    'What is your nationality? *': 'nationality', 'Current location ✱': 'city', 'Location (City)*': 'city', 'LinkedIn URL': 'linkedin', 'Straße und Hausnummer': 'street', Hausnummer: 'house',
     'Name of the employee?': null, 'Current company': null, 'Country of birth': 'birth_country', 'Current manager name': null, 'What makes you a strong fit for this position? (Max 3 sentences) *': 'strength', 'Gehaltsvorstellung (Jahresgehalt)': 'salary_year', 'PLZ / Ort': null, 'Why do you want to work here?': null,
   };
   for (const [label, want] of Object.entries(cases)) assert.equal(key(label), want, label);

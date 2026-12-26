@@ -1311,7 +1311,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn', 'pageLearn', 'fillHistory', 'fillOpenQuestions']);
+const PAGE_COMMANDS = new Set(['next', 'skip', 'pause', 'fillPlan', 'fillLearn', 'pageLearn', 'fillHistory', 'fillOpenQuestions', 'fillAsk']);
 const HANDLERS = {
   start: () => serial(cmdStart),
   next: () => serial(cmdNext),
@@ -1335,7 +1335,9 @@ const HANDLERS = {
   fillOpen: (m) => fillOpen(m),
   fillPlan: (m, sender) => fillPlan(m, sender),
   fillLearn: (m, sender) => serial(() => fillLearn(m, sender)),
-  fillOpenQuestions: async (m, sender) => { const id = (await fillTabs())[sender.tab.id]; if (id === undefined || !mayFill(sender.url) || !Array.isArray(m.questions)) return {}; return serverCall({ method: 'POST', path: '/questions', body: { id, host: new URL(sender.url).hostname, questions: m.questions } }); },
+  fillOpenQuestions: async (m, sender) => { const id = (await fillTabs())[sender.tab.id]; if (id === undefined || !mayFill(sender.url) || !Array.isArray(m.questions)) return {}; return serverCall({ method: 'POST', path: '/questions', body: { id, host: new URL(sender.url).hostname, questions: m.questions, done: m.done } }); },
+  // New questions go to Claude on this computer (server/ask.py). Answers at once; the page asks again while it is waiting.
+  fillAsk: async (m, sender) => { const id = (await fillTabs())[sender.tab.id]; if (id === undefined || !mayFill(sender.url) || !Array.isArray(m.questions)) return {}; return serverCall({ method: 'POST', path: '/ask', body: { id, host: new URL(sender.url).hostname, lang: String(m.lang || ''), questions: m.questions.slice(0, 15) } }); },
   fillHistory: (m, sender) => fillHistory(m, sender),
   pageLearn: async (m, sender) => { if (!mayFill(sender.url) || !m.page || !Array.isArray(m.page.items)) throw new Error('This page cannot be read.'); return serverCall({ method: 'POST', path: '/learn', body: m.page }); },
   proxyConnect: () => connectProxy(),

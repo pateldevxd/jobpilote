@@ -133,6 +133,25 @@ part('s-autocomplete', (h, s) => { s.innerHTML = L + '<div id="chips"></div><inp
 <s-autocomplete id="grade" options="1,0 - 1,5|1,6 - 2,5"><span slot="label">In welchem Bereich liegt dein aktueller Notendurchschnitt?</span></s-autocomplete>
 <s-check id="privacy">Sie erklären, dass Sie die Datenschutzerklärung gelesen haben.</s-check></form></body></html>`);
   }
+  if (u.pathname === '/late') { // like Greenhouse: the uploader is ready only after a while and loses what comes earlier; ?dead: it never works
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><body><label for="v">First name*</label><input id="v" required><div id="docs"></div>
+<p><label for="near">Which city is nearest to you?*</label><input id="near" required></p><p><label for="run">How many marathons did you run last year?*</label><input id="run" type="number" required></p>
+<div id="rs"></div>
+<fieldset><legend>Could you help at a weekend event?*</legend><label><input type="radio" name="w" value="1" required>Never</label><label><input type="radio" name="w" value="2">Now and then</label></fieldset><script>
+// Lists like react-select: open on the mouse press, the choice stands beside an empty box, blur closes; the first one searches slowly.
+for (const [id, q, opts, slow] of [['loc', 'Location (City)*', ['Ulm, Montana, United States', 'Ulm, Baden-Württemberg, Germany'], 1], ['kay', 'Do you own a kayak?*', ['Yes', 'No'], 0]]) {
+  const d = document.createElement('div'); d.innerHTML = '<label for="' + id + '">' + q + '</label><div class="select__control" style="width:400px;height:30px"><div class="v"></div><input id="' + id + '" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-required="true"></div><div class="m"></div>'; rs.append(d);
+  const i = d.querySelector('input'); const m = d.querySelector('.m'); const v = d.querySelector('.v');
+  const open = () => { i.setAttribute('aria-expanded', 'true'); m.innerHTML = ''; for (const o of opts) if (o.toLowerCase().includes(i.value.toLowerCase())) { const x = document.createElement('div'); x.setAttribute('role', 'option'); x.textContent = o; x.onclick = () => { v.innerHTML = '<div class="select__single-value">' + o + '</div>'; i.value = ''; shut(); }; m.append(x); } };
+  const shut = () => { m.innerHTML = ''; i.setAttribute('aria-expanded', 'false'); };
+  i.parentElement.onmousedown = () => { if (!slow) open(); }; i.oninput = () => { if (i.value) setTimeout(open, slow ? 1500 : 0); }; i.addEventListener('focusout', () => { i.value = ''; shut(); });
+}
+window.ups = []; let ready = false; setTimeout(() => { ready = ${!u.searchParams.has('dead')}; }, 4500);
+for (const k of ['Resume/CV', 'Cover Letter']) { const d = document.createElement('div'); d.innerHTML = '<label>' + k + '*<input type="file"></label><p></p>'; docs.append(d);
+  d.querySelector('input').onchange = (e) => { const f = e.target.files[0]; if (!ready) { d.querySelector('p').textContent = "Cannot read properties of undefined (reading 'uploadFile')"; return; } setTimeout(() => { ups.push(f.name); d.innerHTML = '<b>' + k + '</b><div>' + f.name + ' <button type="button">x</button></div>'; }, 600); }; }
+</script></body></html>`);
+  }
   if (u.pathname === '/ask') { // a translated page: the label's text is cut into pieces and comes through a slot, only the star is in the label
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><body style="margin:60px"><script>
@@ -166,7 +185,7 @@ part('x-month', (h, s) => { s.innerHTML = '<div>' + h.getAttribute('data-t') + '
   const draw = () => { c = c || p.attachShadow({ mode: 'closed' }); c.innerHTML = open ? '<div style="width:240px"><div><input type="number" aria-label="Year" style="width:60px" value="' + y + '"> <span><svg width="16" height="16"><title>Previous</title><path d="M9 2 3 8l6 6"/></svg></span> <span><svg width="16" height="16"><title>Next</title><path d="M3 2l6 6-6 6"/></svg></span></div></div>' : ''; if (!open) return; const a = c.querySelectorAll('span'); a[0].onclick = () => { y--; draw(); }; a[1].onclick = () => { y++; draw(); };
     'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').forEach((n, k) => { const x = document.createElement('div'); x.innerHTML = '<span>' + n + '</span>'; x.style.cssText = 'display:inline-block;width:50px'; x.addEventListener('pointerdown', () => { h.iso = y + '-' + (k + 1) + '-1'; i.value = String(k + 1).padStart(2, '0') + '/' + y; open = false; draw(); }); c.firstChild.append(x); }); };
   i.oninput = () => { i.value = ''; }; i.onclick = () => { open = !open; setTimeout(draw, 700); }; document.body.addEventListener('mousedown', (ev) => { if (ev.target === document.body) { open = false; draw(); } }); });
-const T = { experience: [['x-autocomplete', 'Title*'], ['x-text', 'Company'], ['x-text', 'Office location'], ['x-text', 'Description'], ['x-month', 'From*'], ['x-month', 'To*'], ['x-check', 'I currently work here']], education: [['x-text', 'Institution*'], ['x-text', 'Major'], ['x-text', 'Degree'], ['x-text', 'School location'], ['x-text', 'Description'], ['x-date', 'From'], ['x-date', 'To'], ['x-check', 'I currently attend']] };
+const T = { experience: [['x-autocomplete', 'Title*'], ['x-text', 'Company'], ['x-text', 'Office location'], ['x-text', 'Description'], ['x-month', 'From*'], ['x-month', 'To*'], ['x-check', 'I currently work here']], education: [['x-text', 'Alma mater*'], ['x-text', 'Major'], ['x-text', 'Degree'], ['x-text', 'School location'], ['x-text', 'Description'], ['x-date', 'From'], ['x-date', 'To'], ['x-check', 'I currently attend']] };
 if (location.search === '?old') L.experience.push(['Old job']);
 const draw = (k) => { const p = document.getElementById(k); p.innerHTML = L[k].map((x) => '<div>' + x.join(' | ') + '</div>').join(''); };
 const add = (k) => { window.adds++; const p = document.getElementById(k); const b = document.createElement('div'); b.innerHTML = T[k].map(([t, l]) => t === 'x-check' ? '<x-check>' + l + '</x-check>' : '<' + t + ' data-t="' + l + '"></' + t + '>').join('') + '<x-button>Cancel</x-button><x-button>Save</x-button>'; p.append(b);
@@ -307,6 +326,8 @@ async function main() {
       customRules: [{ name: 'salary', urlPattern: '*', selector: '.salary', attribute: '', all: false, regex: '(\\d+) EUR' }] },
   })})).then(() => chrome.runtime.sendMessage({cmd: 'settingsChanged'}))`);
 
+  // E2E_PART=jobs or rest runs one half, so that both can run at the same time.
+  if (process.env.E2E_PART !== 'jobs') {
   console.log('Import');
   const dorkText = 'alpha jobs\r\n\r\nsite:127.0.0.1 "beta" -gamma\nalpha   JOBS\ninurl:x delta\n';
   const imp = await evalIn(`window.__dp.previewImport(${JSON.stringify(dorkText)}, 'test.txt').then(p => window.__dp.commitImport(p))`);
@@ -551,6 +572,8 @@ async function main() {
   const apExp = await evalIn("window.__dp.exportApply('excel')");
   check('Apply links page and export show the apply links', () => { assert.ok(apText.includes('Jetzt bewerben')); assert.ok(apExp.content.startsWith('\uFEFFCompany;Job;Job page;Apply link;')); assert.ok(apExp.content.includes('https://acme.jobs.personio.de/job/9?display=de')); assert.ok(apExp.content.includes('jobs@apply-test.de')); });
 
+  }
+  if (process.env.E2E_PART !== 'rest') {
   console.log('New jobs');
   const T = 'e2e-secret-token';
   const jobServer = spawn('python3', ['-B', path.join(ROOT, 'tests/e2e/job_server.py'), T], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -606,12 +629,30 @@ async function main() {
     check('Form: a second CV box stays empty, the CV goes in once; a message only when one was written', () => assert.deepEqual([got.drop, got.msg], [0, '']));
     check('Form: your own text, hidden trap, closed tab, newsletter, consent box, CAPTCHA and send button left alone', () => assert.deepEqual([got.email, got.trap, got.ok, got.captcha, got.sent, got.news, got.late, got.cv2], ['own@example.de', '', false, '', 0, '', '', 0]));
     await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/uploads` });
-    let up;
+    let up; let lateDead;
     await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/uploads')); if (!x) return false; up = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'uploads tab');
     await waitFor(async () => { const l = await evalIn('window.lists', up); return l && l.CV.length && l['Cover letter'].length; }, 12000, 'listed uploads').catch(async (e) => { console.log('   uploads:', JSON.stringify(await evalIn('window.lists', up)), await evalIn(`document.getElementById('dorkpilot-fill')?.innerText`, up)); throw e; });
     await new Promise((r) => setTimeout(r, 4000)); // time for a second look at the rebuilt fields
     const lists = await evalIn('window.lists', up);
     check('Form that rebuilds its upload fields: one CV and one letter, never twice', () => assert.deepEqual(lists, { CV: ['Resume.pdf'], 'Cover letter': ['Cover_Letter.pdf'] }));
+    for (const q of ['', '?dead']) {
+      await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/late${q}` });
+      let tab;
+      await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/late' + q)); if (!x) return false; tab = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'late tab');
+      const said = () => evalIn(`document.getElementById('dorkpilot-fill')?.innerText || ''`, tab);
+      const boxes = () => evalIn(`({ ups, near: near.value, run: run.value, w: document.querySelector('[name=w]:checked')?.value || '', lists: [...document.querySelectorAll('.v')].map((x) => x.textContent) })`, tab);
+      if (q) lateDead = { said, tab }; else {
+        await waitFor(async () => { const b = await boxes(); return b.ups.length === 2 && b.near && b.w && b.lists.every(Boolean); }, 40000, 'late uploads and new questions').catch(async (e) => { console.log('   late:', JSON.stringify(await boxes()), await said()); throw e; });
+        await new Promise((r) => setTimeout(r, 3500));
+        const b = await boxes(); const t = await said();
+        check('An upload that the page lost is put in again until it is there, once', () => assert.deepEqual(b.ups, ['Resume.pdf', 'Cover_Letter.pdf']));
+        check('Lists like those on Greenhouse: opened, searched, chosen and not asked again', () => assert.deepEqual(b.lists, ['Ulm, Baden-Württemberg, Germany', 'No']));
+        check('A new question is answered from your details by itself; an invented answer is refused and stays yours', () => { assert.equal(b.near, 'Ulm'); assert.equal(b.w, '2'); assert.equal(b.run, ''); assert.ok(!/Location|kayak/.test(t.split('Answered')[0]), t); assert.ok(t.includes('Answered by Claude') && /Still yours: How many marathons/.test(t), t); });
+      }
+    }
+    await waitFor(async () => /upload failed/.test(await lateDead.said()), 45000, 'failed upload named').catch(async (e) => { console.log('   dead:', await lateDead.said()); throw e; });
+    const held = await evalIn(`document.querySelectorAll('[data-dorkpilot-open]').length`, lateDead.tab);
+    check('An upload that never works is named and holds back sending', () => assert.ok(held > 0));
     for (const q of ['', '?none']) {
       await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/parts${q}` });
       let tab;
@@ -638,8 +679,9 @@ async function main() {
       let tab;
       await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/spl')); if (!x) return false; tab = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'question tab');
       const box = () => evalIn("(document.getElementById('dorkpilot-fill') || {}).innerText || ''", tab);
-      await waitFor(async () => (await evalIn('!!picks.de && !!picks.tools && !!picks.site && !document.documentElement.dataset.dorkpilotBusy', tab)), 20000, 'questions answered').catch(async (e) => { console.log('   questions:', JSON.stringify(await evalIn('picks', tab)), await box()); throw e; });
+      await waitFor(async () => (await evalIn('!!picks.de && !!picks.tools && !!picks.site && !document.documentElement.dataset.dorkpilotBusy', tab)) && /Still yours/.test(await box()), 30000, 'questions answered').catch(async (e) => { console.log('   questions:', JSON.stringify(await evalIn('picks', tab)), await box()); throw e; });
       await sleep(2500);
+      await waitFor(async () => (await box()).includes('Mond') && !(await evalIn('document.documentElement.dataset.dorkpilotBusy', tab)), 20000, 'open questions named'); // Claude was asked first
       const picks = await evalIn('picks', tab); const text = await box(); const step = await evalIn(`(${stepPage})(true)`, tab);
       const noted = (await cmd('server', { path: '/questions' })).questions.find((x) => x.question.includes('Notendurchschnitt'));
       await cmd('server', { path: '/me', method: 'POST', body: { values: { ...old.values, office: old.values.office || '' }, extra: old.extra } });
@@ -706,7 +748,7 @@ async function main() {
     let auto;
     await waitFor(async () => { const t = (await cdp.send('Target.getTargets')).targetInfos.find((x) => x.url.endsWith('/autoform')); if (!t) return false; auto = (await cdp.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId; return true; }, 10000, 'form to send');
     const bar = () => evalIn(`document.getElementById('dorkpilot-bar')?.textContent || ''`, auto);
-    await waitFor(async () => (await bar()).includes('tea in the morning'), 25000, 'open question');
+    await waitFor(async () => (await bar()).includes('tea in the morning'), 45000, 'open question').catch(async (e) => { console.log('   tea:', await bar(), await evalIn("document.getElementById('dorkpilot-fill')?.innerText + '|busy ' + document.documentElement.dataset.dorkpilotBusy + '|' + document.body.innerText", auto)); throw e; });
     const at = await evalIn(`(() => { const r = black.getBoundingClientRect(); return [r.x + r.width - 8, r.y + r.height / 2]; })()`, auto);
     for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 }, auto);
     await waitFor(async () => (await cmd('server', { path: '/me' })).extra.some((x) => x.question.includes('tea') && x.answer === 'Black tea'), 8000, 'remembered option');
@@ -727,6 +769,7 @@ async function main() {
     }
   } finally { jobServer.kill(); }
 
+  }
   const logs = await db('logs');
   check('Logs contain no proxy password', () => assert.ok(!JSON.stringify(logs).includes('dppass')));
 

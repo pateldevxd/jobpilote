@@ -18,6 +18,7 @@ Every request except the first two lines needs "Authorization: Bearer <token>". 
   POST /me {values, extra}          save them
   POST /learn {host, path, lang, items}    keep how you filled in a form, as a private file on this computer
   GET  /questions, POST /questions {id, host, questions}    form questions DorkPilot could not answer
+  POST /ask {id, host, lang, questions}    asks Claude on this computer for them; returns at once, ask again while "waiting"
   POST /live/start {id, width, height}    open and fill in the form of an accepted application in the browser here
   GET  /live, /live/shot            its state, a picture of it (JPEG)
   POST /live/do {do: tap | start | move | end | text | key, ...}, /live/stop
@@ -39,6 +40,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import answers
+import ask
 import autopilot
 import documents
 import feeds as F
@@ -234,22 +236,25 @@ def learn(_db, _q, b):
 
 def questions(_db, _q, b):
     path = store.DATA / "open_questions.json"
-    known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-    if b:
-        for x in (b.get("questions") or [])[:40]:
-            q = x.get("question") if isinstance(x, dict) else None
-            if isinstance(q, str) and q.strip() and not any(k["question"] == q[:300] for k in known):
-                known.append({"question": q[:300], "kind": str(x.get("kind"))[:20], "options": [str(o)[:200] for o in (x.get("options") or [])[:40]],
-                              "host": str(b.get("host"))[:100], "application": b.get("id") if isinstance(b.get("id"), int) else 0, "at": store.now_ms()})
-        tmp = path.with_suffix(".tmp")
-        tmp.unlink(missing_ok=True)
-        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
-            json.dump(known[-300:], f, ensure_ascii=False, indent=1)
-        os.replace(tmp, path)
+    with ask.LOCK:
+        known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+        if b:
+            for x in (b.get("questions") or [])[:40]:
+                q = x.get("question") if isinstance(x, dict) else None
+                if isinstance(q, str) and q.strip() and not any(k["question"] == q[:300] for k in known):
+                    known.append({"question": q[:300], "kind": str(x.get("kind"))[:20], "options": [str(o)[:200] for o in (x.get("options") or [])[:40]],
+                                  "host": str(b.get("host"))[:100], "application": b.get("id") if isinstance(b.get("id"), int) else 0, "at": store.now_ms()})
+            done = {q[:300] for q in (b.get("done") or [])[:300] if isinstance(q, str)}
+            known = [k for k in known if k["question"] not in done]
+            ask.write_private(path, known[-300:])
     return {"questions": known[-300:]}
 
 
-ROUTES = {("GET", "/questions"): questions, ("POST", "/questions"): questions, ("POST", "/learn"): learn, ("GET", "/me"): lambda *_: answers.describe(), ("POST", "/me"): me_save,
+def ask_claude(_db, _q, b):
+    return ask.ask(b["id"] if isinstance(b.get("id"), int) else 0, b.get("host") or "", b.get("lang") or "", b.get("questions"))
+
+
+ROUTES = {("POST", "/ask"): ask_claude, ("GET", "/questions"): questions, ("POST", "/questions"): questions, ("POST", "/learn"): learn, ("GET", "/me"): lambda *_: answers.describe(), ("POST", "/me"): me_save,
           ("POST", "/live/start"): live_start, ("GET", "/live"): live_state, ("POST", "/live/do"): live_do, ("POST", "/live/stop"): live_stop,
           ("GET", "/status"): status, ("GET", "/jobs"): jobs, ("POST", "/jobs/status"): jobs_status, ("GET", "/feeds"): feeds,
           ("POST", "/feeds/add"): feeds_add, ("POST", "/feeds/enable"): feeds_enable, ("POST", "/run"): lambda *_: start_run(),
