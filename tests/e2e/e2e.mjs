@@ -106,6 +106,14 @@ host.attachShadow({mode:'open'}).innerHTML='<label for="s">Nachname</label><inpu
 let seen=[];n.addEventListener('input',()=>{seen.push(n.value);window.seen=seen;});
 window.next=()=>{step2.innerHTML='<label for="z">PLZ</label><input id="z"><label for="st">Straße</label><input id="st">';};</script></body></html>`);
   }
+  if (u.pathname === '/uploads') { // like Personio: every added file is listed and the upload field is built anew
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><body><label for="v">First name *</label><input id="v"><div id="docs"></div><script>
+const lists = { CV: [], 'Cover letter': [] }; window.lists = lists;
+const draw = () => { docs.innerHTML = ''; for (const [k, l] of Object.entries(lists)) { const d = document.createElement('div'); d.innerHTML = '<h4>' + k + (l.length ? '' : ' *') + '</h4>' + l.map((n) => '<div>' + n + ' <button type="button">x</button></div>').join('') + '<label>Add file<input type="file" name="' + k + l.length + '" style="opacity:0"></label>';
+  d.querySelector('input').onchange = (e) => { const n = [...e.target.files].map((x) => x.name); setTimeout(() => { l.push(...n); draw(); }, 300); }; docs.append(d); } };
+draw();</script></body></html>`);
+  }
   if (u.pathname === '/parts') { // built from components: heading, upload text and button text come through slots, the heading late
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(`<!doctype html><html lang="de"><meta charset="utf-8"><body><script>
@@ -535,8 +543,15 @@ async function main() {
     const got = await read();
     check('Form: text, phone, radio, select, own answer, shadow DOM, CV and letter filled in', () => assert.deepEqual([got.n, got.p, got.wp, got.de, got.land, got.why, got.shadow, got.cv, got.cl, got.seen], ['Ada Test', '+491', '1', 'b', 'Deutschland', 'Darum.', 'Test', ['Resume.pdf13'], ['Cover_Letter.pdf'], ['Ada Test']]));
     check('Form: the right option of a search dropdown is chosen', () => assert.equal(got.chosen, 'Nein / No'));
-    check('Form: CV into an upload box whose heading stands outside of it; a message only when one was written', () => assert.deepEqual([got.drop, got.msg], [1, '']));
+    check('Form: a second CV box stays empty, the CV goes in once; a message only when one was written', () => assert.deepEqual([got.drop, got.msg], [0, '']));
     check('Form: your own text, hidden trap, closed tab, newsletter, consent box, CAPTCHA and send button left alone', () => assert.deepEqual([got.email, got.trap, got.ok, got.captcha, got.sent, got.news, got.late, got.cv2], ['own@example.de', '', false, '', 0, '', '', 0]));
+    await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/uploads` });
+    let up;
+    await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/uploads')); if (!x) return false; up = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'uploads tab');
+    await waitFor(async () => { const l = await evalIn('window.lists', up); return l && l.CV.length && l['Cover letter'].length; }, 12000, 'listed uploads').catch(async (e) => { console.log('   uploads:', JSON.stringify(await evalIn('window.lists', up)), await evalIn(`document.getElementById('dorkpilot-fill')?.innerText`, up)); throw e; });
+    await new Promise((r) => setTimeout(r, 4000)); // time for a second look at the rebuilt fields
+    const lists = await evalIn('window.lists', up);
+    check('Form that rebuilds its upload fields: one CV and one letter, never twice', () => assert.deepEqual(lists, { CV: ['Resume.pdf'], 'Cover letter': ['Cover_Letter.pdf'] }));
     for (const q of ['', '?none']) {
       await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/parts${q}` });
       let tab;
@@ -552,7 +567,7 @@ async function main() {
       }
     }
     await evalIn('panel.hidden = false', form);
-    await waitFor(async () => { const r = await read(); return r.late === 'Ulm' && r.cv2 === 1; }, 10000, 'opened tab');
+    await waitFor(async () => { const r = await read(); return r.late === 'Ulm' && r.cv2 === 0; }, 10000, 'opened tab');
     await evalIn('window.next()', form);
     await waitFor(async () => (await read()).z === '89073', 10000, 'second step');
     const got2 = await read();
