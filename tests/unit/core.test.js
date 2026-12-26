@@ -516,3 +516,10 @@ test('automatic sending: waits for answers and the CAPTCHA, presses once, needs 
   const page = { hadForm: true, pressed: { '/a|n': 1 }, last: '', since: 0 };
   assert.equal(decide(page, { ...s, button: 'next' }, look, 20000).do, 'yours');
 });
+
+test('message to the hiring team: only the text written for this ad', async () => {
+  const { planFill } = await import('../../lib/fill.js');
+  const f = [{ i: 0, kind: 'textarea', label: 'Interesse am Unternehmen bekunden', name: '' }];
+  assert.deepEqual(planFill(f, { values: {}, extra: [] }, { message: 'Hallo' }), [{ i: 0, value: 'Hallo' }]);
+  assert.deepEqual(planFill(f, { values: {}, extra: [] }, {}), []);
+});

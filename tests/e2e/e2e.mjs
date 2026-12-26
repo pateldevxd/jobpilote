@@ -98,8 +98,8 @@ const site = http.createServer((req, res) => {
 <label for="cv">Lebenslauf *</label><input id="cv" type="file" accept="application/pdf" style="opacity:0"><label for="cl">Anschreiben</label><input id="cl" type="file">
 <label for="why">Warum wir? *</label><textarea id="why" required></textarea>
 <label><input type="checkbox" id="ok" required> Ich stimme zu</label><textarea name="g-recaptcha-response" style="display:none"></textarea>
-<div id="panel" hidden><label for="late">Ort</label><input id="late"><label for="cv2">CV</label><input id="cv2" type="file"></div><div id="host"></div><div id="step2"></div><button>Senden</button></form><footer><form><input type="email" id="news" required><button>Newsletter abonnieren</button></form></footer>
-<script>host.attachShadow({mode:'open'}).innerHTML='<label for="s">Nachname</label><input id="s">';
+<div id="panel" hidden><label for="late">Ort</label><input id="late"><label for="cv2">CV</label><input id="cv2" type="file"></div><div id="host"></div><section><h2>Lebenslauf</h2><div id="drop"></div></section><label for="msg">Interesse am Unternehmen bekunden</label><textarea id="msg"></textarea><div id="step2"></div><button>Senden</button></form><footer><form><input type="email" id="news" required><button>Newsletter abonnieren</button></form></footer>
+<script>drop.attachShadow({mode:'open'}).innerHTML='<div><label for="d">Eine Datei auswählen</label> oder hier ablegen<input id="d" type="file"></div>';host.attachShadow({mode:'open'}).innerHTML='<label for="s">Nachname</label><input id="s">';
 let seen=[];n.addEventListener('input',()=>{seen.push(n.value);window.seen=seen;});
 window.next=()=>{step2.innerHTML='<label for="z">PLZ</label><input id="z"><label for="st">Straße</label><input id="st">';};</script></body></html>`);
   }
@@ -517,10 +517,11 @@ async function main() {
     await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/form` });
     let form;
     await waitFor(async () => { const t = (await cdp.send('Target.getTargets')).targetInfos.find((x) => x.url.endsWith('/form')); if (!t) return false; form = (await cdp.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId; return true; }, 10000, 'form tab');
-    const read = () => evalIn(`({ n: n.value, seen: window.seen, email: f.email.value, p: p.value, trap: trap.value, wp: f.wp.value, de: f.de.value, land: land.value, cv: [...cv.files].map((x) => x.name + x.size), cl: [...cl.files].map((x) => x.name), why: why.value, ok: ok.checked, captcha: f['g-recaptcha-response'].value, shadow: host.shadowRoot.getElementById('s').value, sent: window.sent || 0, z: document.getElementById('z')?.value, st: document.getElementById('st')?.value, news: news.value, late: late.value, cv2: cv2.files.length, box: document.getElementById('dorkpilot-fill')?.textContent })`, form);
+    const read = () => evalIn(`({ n: n.value, seen: window.seen, email: f.email.value, p: p.value, trap: trap.value, wp: f.wp.value, de: f.de.value, land: land.value, cv: [...cv.files].map((x) => x.name + x.size), cl: [...cl.files].map((x) => x.name), why: why.value, ok: ok.checked, captcha: f['g-recaptcha-response'].value, shadow: host.shadowRoot.getElementById('s').value, sent: window.sent || 0, z: document.getElementById('z')?.value, st: document.getElementById('st')?.value, news: news.value, late: late.value, drop: drop.shadowRoot.getElementById('d').files.length, msg: msg.value, cv2: cv2.files.length, box: document.getElementById('dorkpilot-fill')?.textContent })`, form);
     await waitFor(async () => (await read()).cl.length === 1, 15000, 'filled form').catch(async (e) => { console.log('   form:', JSON.stringify(await read())); throw e; });
     const got = await read();
     check('Form: text, phone, radio, select, own answer, shadow DOM, CV and letter filled in', () => assert.deepEqual([got.n, got.p, got.wp, got.de, got.land, got.why, got.shadow, got.cv, got.cl, got.seen], ['Ada Test', '+491', '1', 'b', 'Deutschland', 'Darum.', 'Test', ['Resume.pdf13'], ['Cover_Letter.pdf'], ['Ada Test']]));
+    check('Form: CV into an upload box whose heading stands outside of it; a message only when one was written', () => assert.deepEqual([got.drop, got.msg], [1, '']));
     check('Form: your own text, hidden trap, closed tab, newsletter, consent box, CAPTCHA and send button left alone', () => assert.deepEqual([got.email, got.trap, got.ok, got.captcha, got.sent, got.news, got.late, got.cv2], ['own@example.de', '', false, '', 0, '', '', 0]));
     await evalIn('panel.hidden = false', form);
     await waitFor(async () => { const r = await read(); return r.late === 'Ulm' && r.cv2 === 1; }, 10000, 'opened tab');

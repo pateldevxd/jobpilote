@@ -1183,7 +1183,7 @@ async function fillPlan({ fields, lang }, sender) {
   if (id === undefined || !mayFill(sender.url) || !Array.isArray(fields)) throw new Error('This tab was not opened for filling.');
   const me = await serverCall({ path: '/me' });
   const app = id ? (await serverCall({ path: '/applications' })).applications.find((a) => a.id === id) : null;
-  const plan = planFill(fields.slice(0, 300), me, { lang: /^de/i.test(lang || '') ? 'de' : 'en', files: !!(app && app.lang), heard: app && app.source === 'arbeitnow' ? 'Arbeitnow' : app ? 'Company career page' : '' });
+  const plan = planFill(fields.slice(0, 300), me, { lang: /^de/i.test(lang || '') ? 'de' : 'en', files: !!(app && app.lang), message: (app && app.message) || '', heard: app && app.source === 'arbeitnow' ? 'Arbeitnow' : app ? 'Company career page' : '' });
   for (const p of plan) if (p.files) p.files = await Promise.all(p.files.map(async (name) => ({ name: decodeURIComponent(app[name + '_url'].split('/').pop()), pdf: (await serverCall({ path: `/applications/file?id=${id}&name=${name}` })).pdf })));
   return { plan };
 }
