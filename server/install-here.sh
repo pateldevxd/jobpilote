@@ -22,4 +22,7 @@ printf '[Service]\nExecStart=\nExecStart=/usr/bin/python3 -u %%h/jobpilot/api.py
 systemctl --user daemon-reload
 systemctl --user enable -q --now jobpilot.timer jobpilot-api.service
 systemctl --user restart jobpilot-api.service
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -s ~/jobpilot-data/token ] && break; sleep 1; done
+# The extension in this folder connects with it when it is loaded or reloaded.
+(umask 077 && printf '{"url": "http://127.0.0.1:8765", "token": "%s"}\n' "$(cat ~/jobpilot-data/token)" > ../server.local.json)
 echo "Installed. Address: http://127.0.0.1:8765, token: cat ~/jobpilot-data/token"

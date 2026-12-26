@@ -23,7 +23,8 @@
     "https://www.bing.com/*",
     "https://duckduckgo.com/*",
     "https://search.brave.com/*",
-    "https://ipinfo.io/*"
+    "https://ipinfo.io/*",
+    "http://127.0.0.1/*"
   ],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "commands": {

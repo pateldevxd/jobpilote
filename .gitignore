@@ -6,5 +6,8 @@ Thumbs.db
 CLAUDE.md
 __pycache__/
 
+# Address and token of the server on this computer, written by server/install-here.sh
+server.local.json
+
 # Your CV facts and photo (personal data)
 server/private/

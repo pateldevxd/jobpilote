@@ -1224,9 +1224,19 @@ async function prune() {
 
 // ---------- event wiring ----------
 
+// server/install-here.sh leaves the address and token of the server on this computer in server.local.json (never in git or the zip).
+async function connectLocalServer() {
+  if ((await getSettings()).server.token) return; // your own choice stays
+  const found = await fetch(chrome.runtime.getURL('server.local.json')).then((r) => r.json()).catch(() => null);
+  if (!found || !found.token || new URL(checkServerUrl(found.url).origin || 'http://x').hostname !== '127.0.0.1') return;
+  setSecrets(secretsOf(await saveSettings({ server: { url: found.url, token: found.token } })));
+  await log('info', 'Connected to the job server on this computer.');
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   const o = await chrome.storage.local.get('settings');
   if (!o.settings) await chrome.storage.local.set({ settings: DEFAULT_SETTINGS });
+  await connectLocalServer();
   await chrome.alarms.create('prune', { periodInMinutes: 24 * 60 });
   await setupSchedule();
   await log('info', 'DorkPilot installed or updated.');
