@@ -564,6 +564,8 @@ test('application forms: what follows from your details, and the letter as an an
   assert.equal(ask('Are you an EU citizen or do you have a work permit?', 'radio', YN) === 'No', false);
   assert.equal(ask('Are you at least 18 years old?', 'radio', YN), 'Yes');
   assert.equal(ask('Wie bist Du auf uns aufmerksam geworden?', 'radio', ['Karriereseite SOLVIN', 'LinkedIn Anzeige']), 'Karriereseite SOLVIN');
+  me.extra = [{ question: 'duration of the working student position', answer: 'Long-term' }];
+  assert.equal(ask('I confirm that I am enrolled and will remain enrolled throughout the duration of the Working Student position.', 'select', YN), 'Yes');
   assert.deepEqual(ask('Transcript of Records', 'file', undefined), ['transcript']);
   const why = { why: ['Erster Satz.', 'Zweiter Absatz.'], whyLang: 'de' };
   assert.equal(ask('Warum möchtest du bei uns arbeiten?', 'textarea', undefined, why), 'Erster Satz.\n\nZweiter Absatz.');
