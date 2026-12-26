@@ -23,13 +23,13 @@ AUTO_DAYS, AUTO_LIMIT = 14, 15
 
 WORDS = {
     "de": {"profile": "Profil", "skills": "Kenntnisse", "projects": "Projekte", "work": "Berufserfahrung", "education": "Ausbildung",
-           "goal": "Zielposition: ", "phone": "Telefon: ", "email": "E-Mail: ", "more": "Weitere Tools", "to": " auf ",
+           "goal": "Zielposition: ", "more": "Weitere Tools", "to": " auf ",
            "subject": "Bewerbung: ", "hello": "Sehr geehrte Damen und Herren,", "bye": "Mit freundlichen Grüßen", "and": " und ",
            "why": "Deshalb bewerbe ich mich auf diese Stelle bei {company}.",
            "tools": "Aus Ihrer Ausschreibung habe ich bereits mit {tools} gearbeitet.",
            "months": "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()},
     "en": {"profile": "Profile", "skills": "Skills", "projects": "Projects", "work": "Work experience", "education": "Education",
-           "goal": "Target position: ", "phone": "Phone: ", "email": "Email: ", "more": "More tools", "to": " to ",
+           "goal": "Target position: ", "more": "More tools", "to": " to ",
            "subject": "Application: ", "hello": "Dear Hiring Team,", "bye": "Kind regards,", "and": " and ",
            "why": "That is why I am applying for this position at {company}.",
            "tools": "Of the tools in your ad, I have already worked with {tools}.",
@@ -99,33 +99,31 @@ def city(location):
 
 # ---------- LaTeX ----------
 
-# Built for application software (ATS) that reads the plain text: one column, no icons, tables or text boxes, every date
-# next to its entry, no hyphenated words, usual headings. A photo is only used with "cv_photo": true in profile.json.
+# Classic black and white layout: section names in the left margin, dates on the right, one font, regular and bold only.
+# Still plain text for application software (ATS): no icons, tables or text boxes, no hyphenated words, usual headings.
+# A photo is only used with "cv_photo": true in profile.json.
 HEAD = r"""\documentclass[%(size)s,a4paper]{article}
 \usepackage[%(babel)s]{babel}
 \usepackage[a4paper,%(margins)s]{geometry}
-\usepackage{fontspec,xcolor,graphicx,enumitem}
-\setmainfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Ligatures=NoCommon]
+\usepackage{fontspec,graphicx,enumitem}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Ligatures=NoCommon]
 \usepackage[hidelinks,pdftitle={%(title)s},pdfauthor={%(name)s}]{hyperref}
-\definecolor{main}{RGB}{0,51,120}
+\newlength{\side}\setlength{\side}{%(side)s}
 \pagestyle{empty}\setlength{\parindent}{0pt}\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000
-\newcommand{\head}[1]{\par\vspace{8pt}{\large\bfseries\color{main}#1}\par\vspace{-7pt}{\color{main}\rule{\linewidth}{0.6pt}}\par\vspace{2pt}}
-\newenvironment{points}{\begin{itemize}[leftmargin=12pt,itemsep=1pt,topsep=2pt,parsep=0pt]}{\end{itemize}\vspace{4pt}}
+\newcommand{\full}[1]{\hspace*{-\side}\makebox[\dimexpr\linewidth+\side][c]{#1}\par}
+\newcommand{\head}[1]{\par\vspace{1pt}\hspace*{-\side}\rule{\dimexpr\linewidth+\side}{0.8pt}\par\vspace{4pt}\leavevmode\llap{\makebox[\side][l]{\fontsize{9.8}{12}\selectfont\textbf{#1}}}\ignorespaces}
+\newenvironment{points}{\begin{itemize}[leftmargin=13pt,labelsep=6pt,itemsep=1pt,topsep=1pt,parsep=0pt]}{\end{itemize}\vspace{4pt}}
 \begin{document}
-%(photo)s{\LARGE\bfseries\color{main}%(name)s}\par\vspace{4pt}
-{\large %(headline)s}\par\vspace{5pt}
-%(place)s | %(phone_word)s%(phone)s | %(email_word)s\href{mailto:%(email)s}{%(email)s}\par\vspace{1pt}
-LinkedIn: \href{https://%(linkedin)s}{%(linkedin)s}\par
+%(photo)s\full{\LARGE\textbf{%(name)s}}\vspace{4pt}
+\full{\href{mailto:%(email)s}{%(email)s} · %(phone)s · \href{https://%(linkedin)s}{%(linkedin)s} · %(place)s}\vspace{5pt}
 """
 PHOTO = r"\hfill\smash{\raisebox{-2.2cm}{\includegraphics[width=2.4cm]{photo.png}}}\par\vspace{-\baselineskip}"
 MONTHS = {m: i % 12 + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec jan feb mär apr mai jun jul aug sep okt nov dez".split())}
 
 
-def header(p, lang, headline, title, size, margins, photo):
-    w = WORDS[lang]
-    return HEAD % {"size": size, "margins": margins, "babel": "ngerman" if lang == "de" else "british", "title": tex(title), "name": tex(p["name"]),
-                   "headline": tex(headline), "place": tex(p["place"][lang]), "phone": tex(p["phone"]), "email": tex(p["email"]), "phone_word": w["phone"], "email_word": w["email"],
-                   "linkedin": tex(p["linkedin"]), "photo": PHOTO if photo else ""}
+def header(p, lang, title, size, margins, photo, side="0pt"):
+    return HEAD % {"size": size, "margins": margins, "babel": "ngerman" if lang == "de" else "british", "title": tex(title), "name": tex(p["name"]), "side": side,
+                   "place": tex(p["place"][lang]), "phone": tex(p["phone"]), "email": tex(p["email"]), "linkedin": tex(p["linkedin"]), "photo": PHOTO if photo else ""}
 
 
 def dates(text):
@@ -133,8 +131,9 @@ def dates(text):
     return re.sub(r"\b([A-Za-zä]{3})[a-zäöü]*\.? (\d{4})", lambda m: f"{MONTHS[m[1].lower()]:02d}/{m[2]}" if m[1].lower() in MONTHS else m[0], text)
 
 
-def entry(title, line, when):
-    return f"\\textbf{{{tex(title)}}} | {tex(dates(when))}\\par\n{tex(line)}\\par\n"
+def entry(name, place, when, below):
+    """Name and place with the date on the right, then one full line: software then keeps the date with its entry."""
+    return f"\\textbf{{{tex(name)}}}{tex(', ' + place) if place else ''}\\hfill {tex(dates(when))}\\par\n{tex(below)}\\par\n"
 
 
 def points(items):
@@ -145,24 +144,24 @@ def kind(job):
     return "werkstudent" if job["type"] == "werkstudent" else "other"
 
 
-def cv_tex(p, job, lang, focus, photo=False):
+def cv_tex(p, job, lang, focus, photo=False, size="10.5"):
     f, w, tools = p["focus"][focus][lang], WORDS[lang], shared_tools(p, job)
     rows = order_skills(f["skills"], tools)
     plain = lambda s: re.sub(r"(?<=\d) → (?=\d)", w["to"], s).replace(" → ", ", ")  # noqa: E731 - some parsers drop arrows
-    body = [f"\\head{{{w['projects']}}}\n"]
-    for key, title, used, items in f["projects"]:
-        when, what = p["projects"][key][lang]
-        body.append(entry(title, f"{what} | {used}", when) + points(plain(i) for i in items))
+    title = lambda name: f"\\head{{{tex(w[name].upper())}}}"  # noqa: E731
+    study = [entry(school, "" if place.split(",")[0] in school else place, when, degree) for degree, when, school, place in p["education"][lang]]
     firm, when, role, place = p["job"][lang]
-    body.append(f"\\head{{{w['work']}}}\n" + entry(role, f"{firm}, {place}", when) + points(plain(i) for i in f["work"]))
-    body.append(f"\\head{{{w['education']}}}\n" + "\\vspace{4pt}".join(entry(degree, school if place.split(",")[0] in school else f"{school}, {place}", when) for degree, when, school, place in p["education"][lang]))
+    body = [title("education"), "\\vspace{8pt}".join(study), "\\vspace{4pt}", title("work"), entry(firm, place, when, role), points(plain(i) for i in f["work"]), title("projects")]
+    for key, name, used, items in f["projects"]:
+        when, what = p["projects"][key][lang]
+        body.append(entry(name, "", when, f"{what}: {used}") + points(plain(i) for i in items))
     # Tools the ad names and you know, but which the chosen texts do not mention
     said = " ".join([f["headline"], f["profile"], "".join(body)] + [f"{a} {b}" for a, b in rows])
     missing = [t for t in tools if t.lower() not in said.lower() and not re.search(p["known"][t], said, re.I)]
     rows = rows + ([[w["more"], ", ".join(missing)]] if missing else []) + [p["languages"][lang]]
-    return "".join([header(p, lang, f["headline"], f"{p['name']} – CV – {clean_title(job['title'])}", "10pt", "left=1.9cm,right=1.9cm,top=1.3cm,bottom=1.3cm", photo),
-                    f"\\head{{{w['profile']}}}\n{tex(f['profile'])} {tex(p['available'][kind(job)][lang])} {tex(w['goal'] + clean_title(job['title']))}.\\par\n",
-                    f"\\head{{{w['skills']}}}\n", "".join(f"\\textbf{{{tex(a)}:}} {tex(b)}\\par\\vspace{{1pt}}\n" for a, b in rows), *body, "\\end{document}\n"])
+    return "".join([header(p, lang, f"{p['name']} – CV – {clean_title(job['title'])}", "10pt", "left=5.8cm,right=1.6cm,top=1.2cm,bottom=1.1cm", photo, "4.2cm"), f"\\fontsize{{{size}}}{{{float(size) * 1.2:.1f}}}\\selectfont\n",
+                    title("profile"), f"\\textbf{{{tex(f['headline'])}}}\\par\n{tex(f['profile'])} {tex(p['available'][kind(job)][lang])} {tex(w['goal'] + clean_title(job['title']))}.\\par\\vspace{{4pt}}\n", *body,
+                    title("skills"), "".join(f"\\textbf{{{tex(a)}:}} {tex(b)}\\par\\vspace{{1pt}}\n" for a, b in rows), "\\end{document}\n"])
 
 
 def letter_tex(p, job, lang, focus, photo=False, today=None):
@@ -178,10 +177,10 @@ def letter_tex(p, job, lang, focus, photo=False, today=None):
         paragraphs[-1] += " " + tex(w["tools"].format(tools=", ".join(tools[:-1]) + w["and"] + tools[-1]))
     paragraphs.append(tex(p["closing"][lang]))
     to = [tex(x) for x in (company(job), city(job["location"])) if x]
-    return "".join([header(p, lang, f["headline"], f"{p['name']} – {w['subject']}{title}", "11pt", "left=2.4cm,right=2.4cm,top=1.6cm,bottom=1.6cm", photo),
-                    "\\vspace{6pt}{\\color{main}\\rule{\\linewidth}{0.6pt}}\\par\\vspace{10pt}\n",
+    return "".join([header(p, lang, f"{p['name']} – {w['subject']}{title}", "11pt", "left=2.4cm,right=2.4cm,top=1.6cm,bottom=1.6cm", photo),
+                    "\\rule{\\linewidth}{0.8pt}\\par\\vspace{12pt}\n",
                     f"\\begin{{minipage}}[t]{{0.6\\linewidth}}\\raggedright {(chr(92)*2).join(to)}\\end{{minipage}}\\hfill {tex(p['city'])}, {day}\\par\\vspace{{18pt}}\n",
-                    f"{{\\large\\bfseries\\color{{main}}\\raggedright {tex(w['subject'] + title)}\\par}}\\vspace{{8pt}}\n{tex(w['hello'])}\\par\\vspace{{7pt}}\n",
+                    f"{{\\bfseries\\raggedright {tex(w['subject'] + title)}\\par}}\\vspace{{8pt}}\n{tex(w['hello'])}\\par\\vspace{{7pt}}\n",
                     "\\par\\vspace{7pt}\n".join(paragraphs), f"\\par\\vspace{{9pt}}\n{tex(w['bye'])}\\par\\vspace{{14pt}}\n",
                     f"{{\\bfseries {tex(p['name'])}}}\n\\end{{document}}\n"])
 
@@ -249,7 +248,10 @@ def make(db, app, profile, root):
     has_photo = bool(photo and photo.is_file())
     if has_photo:
         (folder / "photo.png").write_bytes(photo.read_bytes())
-    problems = compile_pdf(folder, "cv", cv_tex(profile, job, lang, focus, has_photo)) + compile_pdf(folder, "letter", letter_tex(profile, job, lang, focus, has_photo))
+    problems = compile_pdf(folder, "cv", cv_tex(profile, job, lang, focus, has_photo))
+    if problems:  # a longer text gets slightly smaller letters
+        problems = compile_pdf(folder, "cv", cv_tex(profile, job, lang, focus, has_photo, "10"))
+    problems += compile_pdf(folder, "letter", letter_tex(profile, job, lang, focus, has_photo))
     return lang, focus, "; ".join(problems)
 
 

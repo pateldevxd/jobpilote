@@ -343,7 +343,7 @@ class Documents(unittest.TestCase):
         self.assertNotIn("Kafka", letter)
         cv = D.cv_tex(PROFILE, ad, "de", "data")
         self.assertLess(cv.index(r"\textbf{B:} Python"), cv.index(r"\textbf{A:} Excel"))
-        for bad in (r"\fa", "tabular", r"\hfill", "includegraphics"):  # application software must be able to read it
+        for bad in (r"\fa", "tabular", "includegraphics"):  # application software must be able to read it
             self.assertNotIn(bad, cv)
         self.assertEqual(D.dates("Nov. 2026 – heute"), "11/2026 – heute")
         self.assertEqual(D.dates("April 2024 – März 2025"), "04/2024 – 03/2025")
