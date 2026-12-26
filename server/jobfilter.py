@@ -25,7 +25,8 @@ GERMANY = re.compile(
     r"\b(germany|deutschland|deu|de|bundesweit|berlin|m[uü]nchen|munich|hamburg|k[oö]ln|cologne|frankfurt|stuttgart|"
     r"d[uü]sseldorf|karlsruhe|leipzig|dresden|n[uü]rnberg|nuremberg|hannover|hanover|aachen|bonn|darmstadt|"
     r"heidelberg|mannheim|ulm|augsburg|bremen|essen|dortmund|regensburg|ingolstadt|renningen|leonberg|"
-    r"garching|ottobrunn|jena|kiel|freiburg|potsdam|t[uü]bingen|deggendorf|passau|walldorf|erlangen)\b", re.I)
+    r"garching|ottobrunn|l[uü]beck|stockelsdorf|konstanz|wiesbaden|mainz|m[uü]nster|braunschweig|rostock|saarbr[uü]cken|w[uü]rzburg|bielefeld|g[uü]tersloh|paderborn|osnabr[uü]ck|oldenburg|bochum|duisburg|wuppertal|kassel|magdeburg|erfurt|chemnitz|b[oö]blingen|reutlingen|g[oö]ttingen|koblenz|trier|kempten|landshut|rosenheim|bamberg|bayreuth|"
+    r"unterf[oö]hring|ismaning|hohenbrunn|jena|kiel|freiburg|potsdam|t[uü]bingen|deggendorf|passau|walldorf|erlangen)\b", re.I)
 REMOTE_ONLY = re.compile(r"(fully |100% )?remote( ?[-,(] ?(eu|europe|emea)\)?)?|europe|eu", re.I)
 
 
