@@ -521,6 +521,8 @@ test('message to the hiring team: only the text written for this ad', async () =
   const { planFill } = await import('../../lib/fill.js');
   const f = [{ i: 0, kind: 'textarea', label: 'Interesse am Unternehmen bekunden', name: '' }];
   assert.deepEqual(planFill(f, { values: {}, extra: [] }, { message: 'Hallo' }), [{ i: 0, value: 'Hallo' }]);
+  const en = [{ i: 0, kind: 'textarea', label: 'Let the company know about your interest working there', name: '' }];
+  assert.deepEqual(planFill(en, { values: {}, extra: [] }, { message: 'Hello' }), [{ i: 0, value: 'Hello' }]);
   assert.deepEqual(planFill(f, { values: {}, extra: [] }, {}), []);
 });
 
