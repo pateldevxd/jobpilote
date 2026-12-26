@@ -523,3 +523,11 @@ test('message to the hiring team: only the text written for this ad', async () =
   assert.deepEqual(planFill(f, { values: {}, extra: [] }, { message: 'Hallo' }), [{ i: 0, value: 'Hallo' }]);
   assert.deepEqual(planFill(f, { values: {}, extra: [] }, {}), []);
 });
+
+test('extra documents: letter, and the enrolment certificate only where it is asked for', async () => {
+  const { planFill } = await import('../../lib/fill.js');
+  const f = { i: 0, kind: 'file', label: 'Zusätzliche Anhänge', name: '', multiple: true };
+  const me = { values: {}, extra: [], documents: ['enrolment'] };
+  assert.deepEqual(planFill([{ ...f, enrolment: true }], me, { files: true }), [{ i: 0, files: ['letter', 'enrolment'] }]);
+  assert.deepEqual(planFill([f], me, { files: true }), []);
+});

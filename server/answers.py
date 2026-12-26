@@ -123,7 +123,7 @@ def describe():
     me = load()
     fields = [{"key": k, "label": label, "kind": "choice" if isinstance(kind, tuple) else kind, "options": list(kind) if isinstance(kind, tuple) else [],
                "group": group, "hint": hint, "optional": k in OPTIONAL} for k, label, kind, group, hint in FIELDS]
-    return {"fields": fields, **me, "missing": [f["label"] for f in fields if not f["optional"] and not me["values"][f["key"]]]}
+    return {"fields": fields, **me, "documents": ["enrolment"] if (store.DATA / "enrolment.pdf").is_file() else [], "missing": [f["label"] for f in fields if not f["optional"] and not me["values"][f["key"]]]}
 
 
 def to_copy():

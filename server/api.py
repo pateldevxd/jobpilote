@@ -142,6 +142,8 @@ def applications(db, _q, _b):
 
 
 def pdf_path(app_id, name):
+    if name == "enrolment":  # yours, the same for every application; only sent where a form asks for it
+        return store.DATA / "enrolment.pdf"
     if not re.fullmatch(r"[0-9]{1,11}", app_id) or name not in documents.FILES:
         raise ValueError("unknown file")
     return store.DATA / "applications" / str(int(app_id)) / documents.FILES[name]
