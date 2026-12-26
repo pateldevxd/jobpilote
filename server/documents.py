@@ -86,7 +86,7 @@ def company(job):
     """Company feeds give only a short name such as "BoschGroup" or "sixt"; Arbeitnow gives the real one."""
     if job["source"] == "arbeitnow":
         return job["company"]
-    name = re.sub(r"(?<=[a-z])(?=Group$)", " ", job["company"])
+    name = re.sub(r"(?<=[a-z])Group$", "", job["company"])
     return name.capitalize() if name.islower() and "." not in name else name
 
 
@@ -202,12 +202,25 @@ def auto_queue(db, now=None):
     return store.queue_applications(db, keys[:AUTO_LIMIT])
 
 
+def tailored(profile, folder):
+    """tailored.json in the application's folder: texts written for this one ad, in place of those of a focus.
+    {"lang": "de", "focus": "ai", "text": {headline, profile, skills, projects, work, opener, letter}} -> profile, lang, focus | None"""
+    path = folder / "tailored.json"
+    if not path.is_file():
+        return None
+    own = json.loads(path.read_text(encoding="utf-8"))
+    lang, focus = own["lang"], own["focus"]
+    text = {**profile["focus"][focus][lang], **own["text"]}
+    return {**profile, "focus": {**profile["focus"], focus: {**profile["focus"][focus], lang: text}}}, lang, focus
+
+
 def make(db, app, profile, root):
     job = dict(db.execute("SELECT * FROM jobs WHERE key=?", (app["job_key"],)).fetchone())
     lang, focus = language(job), choose_focus(profile, job)
     folder = root / str(app["id"])
     root.mkdir(mode=0o700, exist_ok=True)
     folder.mkdir(mode=0o700, exist_ok=True)
+    profile, lang, focus = tailored(profile, folder) or (profile, lang, focus)
     photo = (store.DATA / profile["photo"]) if profile.get("photo") else None
     has_photo = bool(photo and photo.is_file())
     if has_photo:

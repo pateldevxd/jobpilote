@@ -315,10 +315,19 @@ class Documents(unittest.TestCase):
         self.assertEqual(D.language(self.ad("Working Student Data", "You will work with the team and our data")), "en")
         self.assertEqual(D.clean_title("Werkstudent IT (w/m/div.) – Data"), "Werkstudent IT – Data")
         self.assertEqual([D.clean_title(t) for t in ("Working Student (m/f/d)", "Werkstudent:in X (m/w/x)", "Praktikum (AI, Content)")], ["Working Student", "Werkstudent:in X", "Praktikum (AI, Content)"])
-        self.assertEqual([D.company({"company": c, "source": "lever"}) for c in ("BoschGroup", "sixt", "acemate.ai", "SAP SE")], ["Bosch Group", "Sixt", "acemate.ai", "SAP SE"])
+        self.assertEqual([D.company({"company": c, "source": "lever"}) for c in ("BoschGroup", "sixt", "acemate.ai", "SAP SE")], ["Bosch", "Sixt", "acemate.ai", "SAP SE"])
         self.assertEqual(D.company({"company": "twomynds", "source": "arbeitnow"}), "twomynds")
         self.assertEqual(D.order_skills([["Weitere", "SQL, Git"], ["A", "x"], ["B", "SQL"]], ["SQL", "Git"]), [["B", "SQL"], ["A", "x"], ["Weitere", "SQL, Git"]])
         self.assertEqual([D.city(x) for x in ("50667 Köln, NRW", "Berlin Office", "", "Lohr am Main, de")], ["Köln", "Berlin", "", "Lohr am Main"])
+
+    def test_texts_written_for_one_ad(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(D.tailored(PROFILE, Path(d)))
+            Path(d, "tailored.json").write_text(json.dumps({"lang": "de", "focus": "data", "text": {"headline": "Nur für diese Anzeige"}}))
+            mine, lang, focus = D.tailored(PROFILE, Path(d))
+        ad = self.ad("Werkstudent Daten", "Python")
+        self.assertIn("Nur für diese Anzeige", D.cv_tex(mine, ad, lang, focus))
+        self.assertNotIn("Nur für diese Anzeige", D.cv_tex(PROFILE, ad, "de", "data"))
 
     def test_job_text_cannot_run_latex(self):
         out = D.letter_tex(PROFILE, self.ad(r"Data \input{/etc/passwd} $x$ 🚀 50 %", ""), "de", "data")
