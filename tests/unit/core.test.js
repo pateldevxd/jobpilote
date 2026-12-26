@@ -579,5 +579,10 @@ test('extra documents: letter, and the enrolment certificate only where it is as
   const f = { i: 0, kind: 'file', label: 'Zusätzliche Anhänge', name: '', multiple: true };
   const me = { values: {}, extra: [], documents: ['enrolment'] };
   assert.deepEqual(planFill([{ ...f, enrolment: true }], me, { files: true }), [{ i: 0, files: ['letter', 'enrolment'] }]);
+  const box = (label, more) => planFill([{ ...f, label, ...more }], me, { files: true }).map((x) => x.files);
+  assert.deepEqual(box('Other (Optional)', { noLetter: true, name: 'documents.other' }), [['letter']]);
+  assert.deepEqual(box('Other (Optional)', {}), []); // the page has its own box for the letter
+  assert.deepEqual(box('Certificate (required)', { needed: true }), [['enrolment']]);
+  assert.deepEqual(box('Language certificate (required)', { needed: true }), []);
   assert.deepEqual(planFill([f], me, { files: true }), []);
 });

@@ -133,6 +133,14 @@ part('s-autocomplete', (h, s) => { s.innerHTML = L + '<div id="chips"></div><inp
 <s-autocomplete id="grade" options="1,0 - 1,5|1,6 - 2,5"><span slot="label">In welchem Bereich liegt dein aktueller Notendurchschnitt?</span></s-autocomplete>
 <s-check id="privacy">Sie erklären, dass Sie die Datenschutzerklärung gelesen haben.</s-check></form></body></html>`);
   }
+  if (u.pathname === '/other') { // like Personio at dida: no box for a letter, a required certificate; the last box already lists a file of yours
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><body><label for="v">First name*</label><input id="v" required><div id="docs"></div><script>
+const lists = { 'CV*': [], 'Other (Optional)': [], 'Certificate*': ['Mine.pdf'] }; window.lists = lists;
+const draw = () => { docs.innerHTML = ''; for (const [k, l] of Object.entries(lists)) { const d = document.createElement('div'); d.innerHTML = '<h4>' + k + '</h4>' + l.map((n) => '<div>' + n + ' <button type="button">x</button></div>').join('') + '<label>Add file<input type="file" name="document-upload" style="opacity:0"></label>';
+  d.querySelector('input').onchange = (e) => { const n = [...e.target.files].map((x) => x.name); setTimeout(() => { l.push(...n); draw(); }, 300); }; docs.append(d); } };
+draw();</script></body></html>`);
+  }
   if (u.pathname === '/late') { // like Greenhouse: the uploader is ready only after a while and loses what comes earlier; ?dead: it never works
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><body><label for="v">First name*</label><input id="v" required><div id="docs"></div>
@@ -635,6 +643,15 @@ async function main() {
     await new Promise((r) => setTimeout(r, 4000)); // time for a second look at the rebuilt fields
     const lists = await evalIn('window.lists', up);
     check('Form that rebuilds its upload fields: one CV and one letter, never twice', () => assert.deepEqual(lists, { CV: ['Resume.pdf'], 'Cover letter': ['Cover_Letter.pdf'] }));
+    {
+      await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/other` });
+      let tab;
+      await waitFor(async () => { const x = (await cdp.send('Target.getTargets')).targetInfos.find((y) => y.url.endsWith('/other')); if (!x) return false; tab = (await cdp.send('Target.attachToTarget', { targetId: x.targetId, flatten: true })).sessionId; return true; }, 10000, 'other tab');
+      await waitFor(async () => (await evalIn(`lists['CV*'].length && lists['Other (Optional)'].length`, tab)), 25000, 'letter in Other');
+      await sleep(4000);
+      const got = await evalIn('lists', tab); const t = await evalIn(`document.getElementById('dorkpilot-fill').innerText`, tab);
+      check('No box for a letter: it goes to "Other" once; a box that lists your own file is not open', () => { assert.deepEqual(got, { 'CV*': ['Resume.pdf'], 'Other (Optional)': ['Cover_Letter.pdf'], 'Certificate*': ['Mine.pdf'] }); assert.ok(!t.includes('Still yours'), t); });
+    }
     for (const q of ['', '?dead']) {
       await cmd('fillOpen', { id: 1, url: `http://127.0.0.1:${P1}/late${q}` });
       let tab;
