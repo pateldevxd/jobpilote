@@ -138,14 +138,15 @@ def applications(db, _q, _b):
         # Arbeitnow forwards <job page>/apply to the company's own form.
         a["send_url"] = a["apply_url"] or (a["url"].split("?")[0].rstrip("/") + "/apply" if a["source"] == "arbeitnow" else a["url"])
         a["message"], a["answers"] = documents.message(a["id"]), documents.own_answers(a["id"])
+        a["why"] = documents.why(a["id"])
         for name in documents.FILES if a["lang"] else ():
             a[name + "_url"] = f"/f/{a['id']}/{name}/{until}/{sign(token, a['id'], name, until)}/{SHOWN[name]}"
     return {"applications": out, "me": answers.to_copy(), "autopilot": {"on": autopilot.is_on(), "sent": autopilot.state(db)["sent"], "max": autopilot.PER_DAY}}
 
 
 def pdf_path(app_id, name):
-    if name == "enrolment":  # yours, the same for every application; only sent where a form asks for it
-        return store.DATA / "enrolment.pdf"
+    if name in ("enrolment", "transcript"):  # yours, the same for every application; only sent where a form asks for it
+        return store.DATA / f"{name}.pdf"
     if not re.fullmatch(r"[0-9]{1,11}", app_id) or name not in documents.FILES:
         raise ValueError("unknown file")
     return store.DATA / "applications" / str(int(app_id)) / documents.FILES[name]

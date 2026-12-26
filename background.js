@@ -1184,8 +1184,8 @@ async function fillPlan({ fields, lang }, sender) {
   const me = await serverCall({ path: '/me' });
   const app = id ? (await serverCall({ path: '/applications' })).applications.find((a) => a.id === id) : null;
   if (app && Array.isArray(app.answers)) me.extra = [...app.answers, ...me.extra]; // written for this company only
-  const plan = planFill(fields.slice(0, 300), me, { lang: /^de/i.test(lang || '') ? 'de' : 'en', files: !!(app && app.lang), message: (app && app.message) || '', heard: app && app.source === 'arbeitnow' ? 'Arbeitnow' : app ? 'Company career page' : '' });
-  for (const p of plan) if (p.files) p.files = await Promise.all(p.files.map(async (name) => ({ name: name === 'enrolment' ? 'Immatrikulationsbescheinigung.pdf' : decodeURIComponent(app[name + '_url'].split('/').pop()), pdf: (await serverCall({ path: `/applications/file?id=${id}&name=${name}` })).pdf })));
+  const plan = planFill(fields.slice(0, 300), me, { lang: /^de/i.test(lang || '') ? 'de' : 'en', files: !!(app && app.lang), message: (app && app.message) || '', why: (app && app.why) || [], whyLang: (app && app.lang) || '', heard: app && app.source === 'arbeitnow' ? 'Arbeitnow' : app ? 'Company career page' : '' });
+  for (const p of plan) if (p.files) p.files = await Promise.all(p.files.map(async (name) => ({ name: name === 'enrolment' ? 'Immatrikulationsbescheinigung.pdf' : name === 'transcript' ? 'Notenspiegel.pdf' : decodeURIComponent(app[name + '_url'].split('/').pop()), pdf: (await serverCall({ path: `/applications/file?id=${id}&name=${name}` })).pdf })));
   return { plan };
 }
 

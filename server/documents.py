@@ -246,6 +246,14 @@ def own_answers(app_id):
     return json.loads(path.read_text(encoding="utf-8")).get("answers", []) if path.is_file() else []
 
 
+def why(app_id):
+    """The letter written for this ad as paragraphs, for "Why do you want to work here?"."""
+    path = store.DATA / "applications" / str(app_id) / "tailored.json"
+    text = json.loads(path.read_text(encoding="utf-8")).get("text", {}) if path.is_file() else {}
+    parts = [text.get("opener", ""), *(p[1] for p in text.get("letter", []))]
+    return [p[0].upper() + p[1:] for p in parts if p] if text.get("opener") else []
+
+
 def make(db, app, profile, root):
     job = dict(db.execute("SELECT * FROM jobs WHERE key=?", (app["job_key"],)).fetchone())
     lang, focus = language(job), choose_focus(profile, job)

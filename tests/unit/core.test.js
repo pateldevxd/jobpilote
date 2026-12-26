@@ -541,6 +541,37 @@ test('message to the hiring team: only the text written for this ad', async () =
   assert.deepEqual(planFill(f, { values: {}, extra: [] }, {}), []);
 });
 
+test('application forms: what follows from your details, and the letter as an answer to "why us?"', async () => {
+  const { planFill } = await import('../../lib/fill.js');
+  const now = new Date(2026, 11, 26).getTime(); const YN = ['Yes', 'No'];
+  const me = { values: { salary_hour: '16', hours: '20', enrolled: 'yes', office: 'yes', relocate: 'yes', german: 'B2', worked_before: 'no', birth_date: '2003-01-02', nationality: 'Indian' }, extra: [], documents: ['transcript'], history: { en: { education: { from: '2024-10' } } } };
+  const ask = (label, kind, options, ctx = {}, more = {}) => { const p = planFill([{ i: 0, kind, label, options, ...more }], me, { now, files: true, heard: 'Company career page', ...ctx })[0]; return p && (p.files || (options ? options[p.option] : p.value)); };
+  assert.equal(ask('Gross Annual Salary Expectation in €:', 'text'), '€16640 gross per year (20 hours per week)');
+  assert.equal(ask('Monthly salary', 'number'), '1387');
+  assert.equal(ask('In welchem Semester bist du?', 'text'), '5');
+  assert.equal(ask('Which semester are you currently in?', 'select', ['4', '5', '6']), '5');
+  assert.equal(ask('How many semesters have you completed?', 'text'), undefined);
+  assert.equal(ask('How many hours per week are you available?', 'select', ['10', '16-20', 'more than 20']), '16-20');
+  assert.equal(ask('Can you work 20 hours per week?', 'radio', YN), 'Yes');
+  assert.equal(ask('Can you work 40 hours per week?', 'radio', YN), undefined);
+  assert.equal(ask('This role is hybrid: 2 days per week in our Cologne office. Can you commit to that?', 'radio', YN), 'Yes');
+  assert.equal(ask('I am aware that the position requires on-site presence in the Munich office.', 'select', YN), 'Yes');
+  assert.equal(ask('Can you come to the office 5 days per week?', 'radio', YN), undefined);
+  assert.equal(ask('Do you need relocation support?', 'radio', YN), undefined);
+  assert.equal(ask('Are you able to communicate in German (min. B2)?', 'radio', YN), 'Yes');
+  assert.equal(ask('Are you able to communicate in German (min. C1)?', 'radio', YN), 'No');
+  assert.equal(ask('Are you an EU citizen?', 'radio', YN), 'No');
+  assert.equal(ask('Are you an EU citizen or do you have a work permit?', 'radio', YN) === 'No', false);
+  assert.equal(ask('Are you at least 18 years old?', 'radio', YN), 'Yes');
+  assert.equal(ask('Wie bist Du auf uns aufmerksam geworden?', 'radio', ['Karriereseite SOLVIN', 'LinkedIn Anzeige']), 'Karriereseite SOLVIN');
+  assert.deepEqual(ask('Transcript of Records', 'file', undefined), ['transcript']);
+  const why = { why: ['Erster Satz.', 'Zweiter Absatz.'], whyLang: 'de' };
+  assert.equal(ask('Warum möchtest du bei uns arbeiten?', 'textarea', undefined, why), 'Erster Satz.\n\nZweiter Absatz.');
+  assert.equal(ask('Warum möchtest du bei uns arbeiten?', 'textarea', undefined, why, { max: 15 }), 'Erster Satz.');
+  assert.equal(ask('Why do you want to join us?', 'textarea', undefined, why), undefined);
+  assert.equal(ask('Why did you leave your last company?', 'textarea', undefined, { why: ['x'], whyLang: 'en' }), undefined);
+});
+
 test('extra documents: letter, and the enrolment certificate only where it is asked for', async () => {
   const { planFill } = await import('../../lib/fill.js');
   const f = { i: 0, kind: 'file', label: 'Zusätzliche Anhänge', name: '', multiple: true };

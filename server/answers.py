@@ -126,7 +126,7 @@ def describe():
     path = store.DATA / "profile.json"
     profile = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     history = profile.get("history", {})  # {lang: {experience, education}}
-    return {"fields": fields, **me, "history": history, "skills": list(profile.get("known", {}).items()), "documents": ["enrolment"] if (store.DATA / "enrolment.pdf").is_file() else [], "missing": [f["label"] for f in fields if not f["optional"] and not me["values"][f["key"]]]}
+    return {"fields": fields, **me, "history": history, "skills": list(profile.get("known", {}).items()), "documents": [n for n in ("enrolment", "transcript") if (store.DATA / f"{n}.pdf").is_file()], "missing": [f["label"] for f in fields if not f["optional"] and not me["values"][f["key"]]]}
 
 
 def to_copy():
