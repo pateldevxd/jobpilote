@@ -342,7 +342,11 @@ class Documents(unittest.TestCase):
         self.assertIn("Python und SQL", letter)
         self.assertNotIn("Kafka", letter)
         cv = D.cv_tex(PROFILE, ad, "de", "data")
-        self.assertLess(cv.index("B & Python"), cv.index("A & Excel"))
+        self.assertLess(cv.index(r"\textbf{B:} Python"), cv.index(r"\textbf{A:} Excel"))
+        for bad in (r"\fa", "tabular", r"\hfill", "includegraphics"):  # application software must be able to read it
+            self.assertNotIn(bad, cv)
+        self.assertEqual(D.dates("Nov. 2026 – heute"), "11/2026 – heute")
+        self.assertEqual(D.dates("April 2024 – März 2025"), "04/2024 – 03/2025")
         self.assertIn("frei werkstudent", cv)
         self.assertIn("frei other", D.cv_tex(PROFILE, {**ad, "type": "internship"}, "de", "data"))
 

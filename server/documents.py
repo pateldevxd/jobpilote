@@ -22,12 +22,14 @@ FILES = {"cv": "cv.pdf", "letter": "letter.pdf"}
 AUTO_DAYS, AUTO_LIMIT = 14, 15
 
 WORDS = {
-    "de": {"profile": "Profil", "skills": "Kompetenzen für die Stelle", "projects": "Projekte", "work": "Berufserfahrung", "education": "Ausbildung",
+    "de": {"profile": "Profil", "skills": "Kenntnisse", "projects": "Projekte", "work": "Berufserfahrung", "education": "Ausbildung",
+           "goal": "Zielposition: ", "phone": "Telefon: ", "email": "E-Mail: ", "more": "Weitere Tools", "to": " auf ",
            "subject": "Bewerbung: ", "hello": "Sehr geehrte Damen und Herren,", "bye": "Mit freundlichen Grüßen", "and": " und ",
            "why": "Deshalb bewerbe ich mich auf diese Stelle bei {company}.",
            "tools": "Aus Ihrer Ausschreibung habe ich bereits mit {tools} gearbeitet.",
            "months": "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()},
-    "en": {"profile": "Profile", "skills": "Skills for this role", "projects": "Projects", "work": "Work experience", "education": "Education",
+    "en": {"profile": "Profile", "skills": "Skills", "projects": "Projects", "work": "Work experience", "education": "Education",
+           "goal": "Target position: ", "phone": "Phone: ", "email": "Email: ", "more": "More tools", "to": " to ",
            "subject": "Application: ", "hello": "Dear Hiring Team,", "bye": "Kind regards,", "and": " and ",
            "why": "That is why I am applying for this position at {company}.",
            "tools": "Of the tools in your ad, I have already worked with {tools}.",
@@ -97,31 +99,42 @@ def city(location):
 
 # ---------- LaTeX ----------
 
+# Built for application software (ATS) that reads the plain text: one column, no icons, tables or text boxes, every date
+# next to its entry, no hyphenated words, usual headings. A photo is only used with "cv_photo": true in profile.json.
 HEAD = r"""\documentclass[%(size)s,a4paper]{article}
 \usepackage[%(babel)s]{babel}
 \usepackage[a4paper,%(margins)s]{geometry}
-\usepackage{fontspec,xcolor,graphicx,tikz,enumitem,tabularx,fontawesome5,microtype}
+\usepackage{fontspec,xcolor,graphicx,enumitem}
+\setmainfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Ligatures=NoCommon]
 \usepackage[hidelinks,pdftitle={%(title)s},pdfauthor={%(name)s}]{hyperref}
 \definecolor{main}{RGB}{0,51,120}
-\pagestyle{empty}\setlength{\parindent}{0pt}\setlength{\emergencystretch}{3em}
-\newcommand{\head}[1]{\vspace{7pt}{\large\bfseries\itshape\color{main}#1}\par\vspace{-7pt}{\color{main}\rule{\linewidth}{0.5pt}}\par\vspace{2pt}}
-\newcommand{\entry}[4]{\textbf{#1}\hfill\textit{#2}\par\textit{#3}\hfill\textit{#4}\par}
-\newenvironment{points}{\begin{itemize}[leftmargin=12pt,itemsep=0pt,topsep=3pt,parsep=0pt]}{\end{itemize}\vspace{4pt}}
+\pagestyle{empty}\setlength{\parindent}{0pt}\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000
+\newcommand{\head}[1]{\par\vspace{8pt}{\large\bfseries\color{main}#1}\par\vspace{-7pt}{\color{main}\rule{\linewidth}{0.6pt}}\par\vspace{2pt}}
+\newenvironment{points}{\begin{itemize}[leftmargin=12pt,itemsep=1pt,topsep=2pt,parsep=0pt]}{\end{itemize}\vspace{4pt}}
 \begin{document}
-\begin{minipage}[c]{0.8\linewidth}
-{\Huge\bfseries\itshape\color{main}%(name)s}\par\vspace{5pt}
-{\large\itshape\color{main}%(headline)s}\par\vspace{6pt}
-\textcolor{main}{\faMapMarker*}~~%(place)s\hspace{22pt}\textcolor{main}{\faPhone*}~~%(phone)s\par\vspace{2pt}
-\textcolor{main}{\faEnvelope}~~\href{mailto:%(email)s}{\color{main}%(email)s}\hspace{22pt}\textcolor{main}{\faLinkedinIn}~~\href{https://%(linkedin)s}{\color{main}%(linkedin)s}
-\end{minipage}\hfill%(photo)s\par
+%(photo)s{\LARGE\bfseries\color{main}%(name)s}\par\vspace{4pt}
+{\large %(headline)s}\par\vspace{5pt}
+%(place)s | %(phone_word)s%(phone)s | %(email_word)s\href{mailto:%(email)s}{%(email)s}\par\vspace{1pt}
+LinkedIn: \href{https://%(linkedin)s}{%(linkedin)s}\par
 """
-PHOTO = r"""\begin{minipage}[c]{2.7cm}\raggedleft\begin{tikzpicture}\clip (0,0) circle (1.25cm);\node at (0,0) {\includegraphics[width=2.5cm]{photo.png}};\draw[main,line width=1.6pt] (0,0) circle (1.25cm);\end{tikzpicture}\end{minipage}"""
+PHOTO = r"\hfill\smash{\raisebox{-2.2cm}{\includegraphics[width=2.4cm]{photo.png}}}\par\vspace{-\baselineskip}"
+MONTHS = {m: i % 12 + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec jan feb mär apr mai jun jul aug sep okt nov dez".split())}
 
 
 def header(p, lang, headline, title, size, margins, photo):
+    w = WORDS[lang]
     return HEAD % {"size": size, "margins": margins, "babel": "ngerman" if lang == "de" else "british", "title": tex(title), "name": tex(p["name"]),
-                   "headline": tex(headline), "place": tex(p["place"][lang]), "phone": tex(p["phone"]), "email": tex(p["email"]),
+                   "headline": tex(headline), "place": tex(p["place"][lang]), "phone": tex(p["phone"]), "email": tex(p["email"]), "phone_word": w["phone"], "email_word": w["email"],
                    "linkedin": tex(p["linkedin"]), "photo": PHOTO if photo else ""}
+
+
+def dates(text):
+    """"Nov. 2026 – heute" -> "11/2026 – heute": the form every parser knows."""
+    return re.sub(r"\b([A-Za-zä]{3})[a-zäöü]*\.? (\d{4})", lambda m: f"{MONTHS[m[1].lower()]:02d}/{m[2]}" if m[1].lower() in MONTHS else m[0], text)
+
+
+def entry(title, line, when):
+    return f"\\textbf{{{tex(title)}}} | {tex(dates(when))}\\par\n{tex(line)}\\par\n"
 
 
 def points(items):
@@ -132,22 +145,27 @@ def kind(job):
     return "werkstudent" if job["type"] == "werkstudent" else "other"
 
 
-def cv_tex(p, job, lang, focus, photo=True):
-    f, w = p["focus"][focus][lang], WORDS[lang]
-    rows = order_skills(f["skills"], shared_tools(p, job)) + [p["languages"][lang]]
-    out = [header(p, lang, f["headline"], f"{p['name']} – CV", "10pt", "left=1.9cm,right=1.9cm,top=1.3cm,bottom=1.3cm", photo),
-           f"\\head{{{w['profile']}}}\n{tex(f['profile'])} \\textbf{{{tex(p['available'][kind(job)][lang])}}}\\par\n",
-           f"\\head{{{w['skills']}}}\n\\begin{{tabularx}}{{\\linewidth}}{{@{{}}>{{\\bfseries}}l@{{\\hspace{{16pt}}}}>{{\\raggedright\\arraybackslash}}X@{{}}}}\n",
-           "".join(f"{tex(a)} & {tex(b)}\\\\\n" for a, b in rows), "\\end{tabularx}\\par\n", f"\\head{{{w['projects']}}}\n"]
-    for key, title, tools, items in f["projects"]:
+def cv_tex(p, job, lang, focus, photo=False):
+    f, w, tools = p["focus"][focus][lang], WORDS[lang], shared_tools(p, job)
+    rows = order_skills(f["skills"], tools)
+    plain = lambda s: re.sub(r"(?<=\d) → (?=\d)", w["to"], s).replace(" → ", ", ")  # noqa: E731 - some parsers drop arrows
+    body = [f"\\head{{{w['projects']}}}\n"]
+    for key, title, used, items in f["projects"]:
         when, what = p["projects"][key][lang]
-        out.append(f"\\entry{{{tex(title)}}}{{{tex(when)}}}{{{tex(tools)}}}{{{tex(what)}}}\n{points(items)}")
-    out.append(f"\\head{{{w['work']}}}\n\\entry" + "".join(f"{{{tex(x)}}}" for x in p["job"][lang]) + "\n" + points(f["work"]))
-    out.append(f"\\head{{{w['education']}}}\n" + "\\vspace{5pt}".join("\\entry" + "".join(f"{{{tex(x)}}}" for x in e) + "\n" for e in p["education"][lang]))
-    return "".join(out) + "\\end{document}\n"
+        body.append(entry(title, f"{what} | {used}", when) + points(plain(i) for i in items))
+    firm, when, role, place = p["job"][lang]
+    body.append(f"\\head{{{w['work']}}}\n" + entry(role, f"{firm}, {place}", when) + points(plain(i) for i in f["work"]))
+    body.append(f"\\head{{{w['education']}}}\n" + "\\vspace{4pt}".join(entry(degree, school if place.split(",")[0] in school else f"{school}, {place}", when) for degree, when, school, place in p["education"][lang]))
+    # Tools the ad names and you know, but which the chosen texts do not mention
+    said = " ".join([f["headline"], f["profile"], "".join(body)] + [f"{a} {b}" for a, b in rows])
+    missing = [t for t in tools if t.lower() not in said.lower() and not re.search(p["known"][t], said, re.I)]
+    rows = rows + ([[w["more"], ", ".join(missing)]] if missing else []) + [p["languages"][lang]]
+    return "".join([header(p, lang, f["headline"], f"{p['name']} – CV – {clean_title(job['title'])}", "10pt", "left=1.9cm,right=1.9cm,top=1.3cm,bottom=1.3cm", photo),
+                    f"\\head{{{w['profile']}}}\n{tex(f['profile'])} {tex(p['available'][kind(job)][lang])} {tex(w['goal'] + clean_title(job['title']))}.\\par\n",
+                    f"\\head{{{w['skills']}}}\n", "".join(f"\\textbf{{{tex(a)}:}} {tex(b)}\\par\\vspace{{1pt}}\n" for a, b in rows), *body, "\\end{document}\n"])
 
 
-def letter_tex(p, job, lang, focus, photo=True, today=None):
+def letter_tex(p, job, lang, focus, photo=False, today=None):
     f, w, today = p["focus"][focus][lang], WORDS[lang], today or date.today()
     title, tools = clean_title(job["title"]), shared_tools(p, job)[:5]
     if lang == "en":
@@ -165,7 +183,7 @@ def letter_tex(p, job, lang, focus, photo=True, today=None):
                     f"\\begin{{minipage}}[t]{{0.6\\linewidth}}\\raggedright {(chr(92)*2).join(to)}\\end{{minipage}}\\hfill {tex(p['city'])}, {day}\\par\\vspace{{18pt}}\n",
                     f"{{\\large\\bfseries\\color{{main}}\\raggedright {tex(w['subject'] + title)}\\par}}\\vspace{{8pt}}\n{tex(w['hello'])}\\par\\vspace{{7pt}}\n",
                     "\\par\\vspace{7pt}\n".join(paragraphs), f"\\par\\vspace{{9pt}}\n{tex(w['bye'])}\\par\\vspace{{14pt}}\n",
-                    f"{{\\large\\bfseries\\itshape\\color{{main}}{tex(p['name'])}}}\n\\end{{document}}\n"])
+                    f"{{\\bfseries {tex(p['name'])}}}\n\\end{{document}}\n"])
 
 
 def compile_pdf(folder, name, source, tectonic=None):
@@ -227,7 +245,7 @@ def make(db, app, profile, root):
     root.mkdir(mode=0o700, exist_ok=True)
     folder.mkdir(mode=0o700, exist_ok=True)
     profile, lang, focus = tailored(profile, folder) or (profile, lang, focus)
-    photo = (store.DATA / profile["photo"]) if profile.get("photo") else None
+    photo = (store.DATA / profile["photo"]) if profile.get("cv_photo") and profile.get("photo") else None
     has_photo = bool(photo and photo.is_file())
     if has_photo:
         (folder / "photo.png").write_bytes(photo.read_bytes())
