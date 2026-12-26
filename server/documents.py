@@ -179,7 +179,7 @@ def letter_tex(p, job, lang, focus, photo=False, today=None):
     if len(tools) > 1:
         paragraphs[-1] += " " + tex(w["tools"].format(tools=", ".join(tools[:-1]) + w["and"] + tools[-1]))
     paragraphs.append(tex(p["closing"][lang]))
-    to = [tex(x) for x in (company(job), city(job["location"])) if x]
+    to = [tex(x) for x in (company(job), city(p.get("letter_place") or job["location"])) if x]
     return "".join([header(p, lang, f"{p['name']} – {w['subject']}{title}", "11pt", "left=2.4cm,right=2.4cm,top=1.6cm,bottom=1.6cm", photo),
                     "\\rule{\\linewidth}{0.8pt}\\par\\vspace{12pt}\n",
                     f"\\begin{{minipage}}[t]{{0.6\\linewidth}}\\raggedright {(chr(92)*2).join(to)}\\end{{minipage}}\\hfill {tex(p['city'])}, {day}\\par\\vspace{{18pt}}\n",
@@ -231,7 +231,7 @@ def tailored(profile, folder):
     own = json.loads(path.read_text(encoding="utf-8"))
     lang, focus = own["lang"], own["focus"]
     text = {**profile["focus"][focus][lang], **own["text"]}
-    return {**profile, "focus": {**profile["focus"], focus: {**profile["focus"][focus], lang: text}}}, lang, focus
+    return {**profile, "letter_place": own.get("place", ""), "focus": {**profile["focus"], focus: {**profile["focus"][focus], lang: text}}}, lang, focus
 
 
 def message(app_id):
