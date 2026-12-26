@@ -449,6 +449,11 @@ test('application forms: options, dates, files and own answers', async () => {
   const permits = ['Ich habe eine uneingeschränkte Arbeitserlaubnis', 'Ich habe eine befristete Arbeitserlaubnis', 'Ich habe eine arbeitgebergebundene Arbeitserlaubnis', 'Ich benötige eine Arbeitserlaubnis'];
   assert.equal(pickOption('permit_kind', 'I have a visa or residence permit', permits), 1);
   assert.equal(pickOption('permit', 'yes', ['Ja', 'Nein']), 0);
+  const lio = [{ i: 0, kind: 'radio', label: 'What is your current work authorization status for Germany?*', options: ["I'm a citizen of the EU/EEA or Switzerland", 'I hold a German residence permit that allows me to work (e.g. EU Blue Card, settlement permit, post-study job seeker permit)', "I'm currently enrolled at a university in Germany (student residence permit)", "I'm not authorized to work in Germany and would need visa sponsorship"] }, { i: 1, kind: 'text', label: 'Please specify your residence permit type and its expiry date.*' }];
+  const status = (values) => planFill(lio, { values: { permit_kind: 'I have a visa or residence permit', ...values } });
+  assert.deepEqual(status({ permit_note: 'Student residence permit' }), [{ i: 0, option: 2 }]);
+  assert.deepEqual(status({ permit_note: 'Student residence permit', permit_until: '2027-09-30' })[1], { i: 1, value: 'Student residence permit, valid until 30.09.2027' });
+  assert.deepEqual(status({ permit_note: 'EU Blue Card' }), [{ i: 0, option: 1 }]);
   assert.equal(pickOption('permit', 'yes', ['Yes, EU citizen', 'Yes, with a visa', 'No']), -1);
   assert.equal(pickOption('permit', '', ['', 'Nein']), -1);
   assert.equal(pickOption('country', 'Germany', ['Choose', 'Dänemark', 'Deutschland']), 2);
